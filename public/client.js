@@ -26,7 +26,26 @@ function showLobby(room){
  msg("lobbyNotice",room.players.length<3?"Waiting for at least 3 players.":"Everyone ready? Let the game begin!");
  if(playing)renderGame(room);
 }
-function renderGame(room){
+
+function animateOutcome(previous,next,players){
+ if(!previous?.trick?.length||!next||next.trick?.length||!["clean","thulla"].includes(next.lastOutcome))return;
+ const sourceCards=[...document.querySelectorAll("#trickCards .playing-card")];
+ const target=next.lastOutcome==="clean"?document.querySelector(".side-deck"):document.querySelector(".seat-"+players.findIndex(p=>p.id===next.lastWinnerId));
+ if(!target)return;
+ const to=target.getBoundingClientRect();
+ sourceCards.forEach((node,i)=>{
+  const from=node.getBoundingClientRect();
+  const ghost=node.cloneNode(true);
+  ghost.disabled=true;
+  ghost.style.cssText += ";position:fixed;left:"+from.left+"px;top:"+from.top+"px;width:"+from.width+"px;height:"+from.height+"px;z-index:99;pointer-events:none;margin:0";
+  document.body.append(ghost);
+  const dx=(to.left+to.width/2)-(from.left+from.width/2);
+  const dy=(to.top+to.height/2)-(from.top+from.height/2);
+  const duration=next.lastOutcome==="clean"?520:680;
+  ghost.animate([{transform:"translate(0,0) rotate(0deg) scale(1)",opacity:1},{transform:"translate("+dx+"px,"+dy+"px) rotate("+(i%2?18:-18)+"deg) scale(.35)",opacity:.15}],{duration,delay:i*55,easing:"cubic-bezier(.22,.75,.25,1)",fill:"forwards"}).onfinish=()=>ghost.remove();
+ });
+}
+\nfunction renderGame(room){
  const g=room.game;if(!g)return;
  $("gameRoomTitle").textContent=room.code;
  $("tablePlayers").innerHTML="";
@@ -59,6 +78,6 @@ $("joinBtn").onclick=()=>{msg("notice","");socket.emit("room:join",{name:playerN
 $("startBtn").onclick=()=>socket.emit("room:start",r=>{if(!r?.ok)msg("lobbyNotice",r?.error);});
 $("leaveBtn").onclick=$("leaveGameBtn").onclick=()=>{socket.emit("room:leave");currentRoom=null;hand=[];legal=[];$("game").classList.add("hidden");$("lobby").classList.add("hidden");$("welcome").classList.remove("hidden");};
 $("copyBtn").onclick=async()=>{if(!currentRoom)return;try{await navigator.clipboard.writeText(currentRoom.code);$("copyBtn").textContent="Copied!";}catch{$("copyBtn").textContent="Code: "+currentRoom.code;}};
-socket.on("room:update",room=>{if(currentRoom?.code===room.code)showLobby(room);});
+socket.on("room:update",room=>{if(currentRoom?.code===room.code){animateOutcome(currentRoom.game,room.game,room.players);showLobby(room);}});
 socket.on("hand:update",data=>{hand=data.hand||[];legal=data.legal||[];if(currentRoom?.game)renderGame(currentRoom);});
 socket.on("connect_error",()=>msg("notice","Cannot connect to the game server. Refresh and try again."));
