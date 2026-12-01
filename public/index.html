@@ -86,9 +86,17 @@ button:disabled{filter:grayscale(.8);opacity:.6;cursor:default}
 :root{--vh:1vh;--cw:min(72px,calc(12*var(--vh)))}
 html.pt .game{position:fixed;top:0;left:var(--W);width:var(--H);height:var(--W);transform-origin:0 0;transform:rotate(90deg)}
 .game{max-width:none;padding:0}
-header{position:absolute;top:6px;right:8px;z-index:9;padding:0}
+header{position:absolute;top:6px;left:8px;right:8px;z-index:9;padding:0;pointer-events:none}
 header h1{display:none}
-header button{padding:4px 12px;font-size:14px}
+header button{padding:4px 12px;font-size:14px;pointer-events:auto}
+.game-logo{height:48px;width:auto;max-width:min(42vw,180px);object-fit:contain;filter:drop-shadow(0 3px 2px rgba(0,0,0,.35));pointer-events:none}
+.pause-menu{position:absolute;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(5,18,35,.62);backdrop-filter:blur(5px);padding:20px}
+.pause-card{width:min(88%,330px);display:flex;flex-direction:column;gap:13px;padding:22px;border:4px solid #fff;border-radius:24px;background:linear-gradient(160deg,#fff4c2,#ffd65a);box-shadow:0 10px 0 #9a6810,0 18px 30px rgba(0,0,0,.4);text-align:center;color:#4a3200}
+.pause-card h2{margin:0 0 4px;font-size:27px;text-shadow:0 2px 0 rgba(255,255,255,.7)}
+.pause-card button{width:100%;font-size:18px;padding:10px 14px}
+.pause-card .home-action{background:linear-gradient(#8ed4ff,#398bd6);box-shadow:0 5px 0 #20558a,0 8px 10px rgba(0,0,0,.25);color:#fff}
+.pause-card .leave-action{background:linear-gradient(#ff9b91,#df5149);box-shadow:0 5px 0 #922d2a,0 8px 10px rgba(0,0,0,.25);color:#fff}
+.pause-card .continue-action{background:linear-gradient(#a5f28c,#45b95c);box-shadow:0 5px 0 #26783a,0 8px 10px rgba(0,0,0,.25);color:#164b22}
 .board{border-radius:0;border-width:0;min-height:0;box-shadow:none}
 .tbl{left:24%;right:24%;top:22%;bottom:33%}
 .seat{font-size:11px}.av{width:46px;height:46px;font-size:24px;border-width:3px}.tm{width:46px;height:6px}.nm{max-width:70px}.slot{z-index:5}
@@ -111,10 +119,18 @@ details{font-size:12px;text-align:left}
 <body>
 
 <div class="game">
-  <header><h1>♠ Bhabhi · Get Away</h1><button id="new">Menu</button></header>
+  <header><img class="game-logo" src="/thula-party-logo.png" alt="Thula Party"><h1>♠ Bhabhi · Get Away</h1><button id="new">Menu</button></header>
   <div class="board" id="board">
     <div class="tbl" id="tbl"><div class="wood"></div><div class="tp" id="tp" hidden>THULA!</div><div class="deck" id="deck"></div></div>
     <div class="over" id="over"><div class="big" id="oe"></div><h2 id="ot"></h2><div id="od"></div><button id="again">Play again</button></div>
+  </div>
+  <div class="pause-menu" id="pauseMenu" hidden>
+    <div class="pause-card">
+      <h2>Game Paused</h2>
+      <button class="home-action" id="pauseHome">Home Page</button>
+      <button class="leave-action" id="pauseLeave">Leave</button>
+      <button class="continue-action" id="pauseContinue">Continue</button>
+    </div>
   </div>
   <div class="msg" id="msg"></div>
   <div class="hand" id="hand"></div>
@@ -288,7 +304,7 @@ function renderLobby(){if(!room)return;const ps=lobbyPeers(),h=isHost(),ul=$('pl
   ps.forEach(p=>{const li=document.createElement('li');li.textContent=(p.presence.host?'👑 ':'')+p.presence.nick+(p.sameTab?' (you)':'');ul.appendChild(li)});
   $('st').hidden=!h;$('st').disabled=ps.length<3||ps.length>8;
   stat(ps.length>8?'Max 8 players: '+(ps.length-8)+' must leave':!ps.some(p=>p.presence.host)?'Waiting for a host… check the code':ps.length<3?'Need at least 3 players ('+ps.length+'/8)':h?'Ready! Press Start':'Waiting for the host to start… ('+ps.length+'/8)')}
-function showMenu(){$('lobby').hidden=false;$('menu').hidden=!!room;$('roomp').hidden=!room;room?renderLobby():stat(socket?.connected?'Online play ready':'Connecting to online play…')}
+function showMenu(){$('pauseMenu').hidden=true;$('lobby').hidden=false;$('menu').hidden=!!room;$('roomp').hidden=!room;room?renderLobby():stat(socket?.connected?'Online play ready':'Connecting to online play…')}
 function connectSocket(){
   if(typeof io!=='function'){stat('Online connection library could not load.');return}
   socket=io();
@@ -315,7 +331,18 @@ function hostStart(){const ps=lobbyPeers();if(!room||ps.length<3||ps.length>8||!
   const s=Math.random()*2**31|0,players=ps.map(p=>({id:p.peer,nick:p.presence.nick}));
   socket.emit('game:start',{seed:s,players},res=>{if(!res?.ok)stat(res?.error||'Could not start game')});
 }
-$('new').onclick=showMenu;$('solo').onclick=startSolo;
+function openPauseMenu(){if(!$('lobby').hidden)return;$('pauseMenu').hidden=false}
+function returnHome(){if(!confirm('Return to the home page? Your current match will end.'))return;
+  if(room)leaveRoom();$('pauseMenu').hidden=true;$('lobby').hidden=false;$('menu').hidden=false;$('roomp').hidden=true;
+}
+function leaveMatch(){if(!confirm('Leave this match and return to the home page?'))return;
+  if(room)leaveRoom();$('pauseMenu').hidden=true;$('lobby').hidden=false;$('menu').hidden=false;$('roomp').hidden=true;
+}
+$('new').onclick=openPauseMenu;
+$('pauseContinue').onclick=()=>$('pauseMenu').hidden=true;
+$('pauseHome').onclick=returnHome;
+$('pauseLeave').onclick=leaveMatch;
+$('solo').onclick=startSolo;
 $('mk').onclick=()=>enter(Array.from({length:5},()=>'abcdefghjkmnpqrstuvwxyz23456789'[Math.random()*31|0]).join(''),true);
 $('jn').onclick=()=>{const c=$('code').value.toLowerCase().replace(/[^a-z0-9]/g,'');c.length>=4?enter(c,false):stat('Enter the room code')};
 $('st').onclick=hostStart;$('lv').onclick=leaveRoom;
