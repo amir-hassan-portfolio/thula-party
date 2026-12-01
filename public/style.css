@@ -90,3 +90,7 @@ button{font:800 14px Trebuchet MS,system-ui;cursor:pointer;border:0;border-radiu
 .table-wood{transform:perspective(1000px) rotateX(2deg);box-shadow:inset 0 0 0 5px #e8b66c,inset 0 10px 25px #ffffff24,0 12px 0 #65371f,0 25px 40px #315f3888}
 
 .deal-flight-card{position:fixed;z-index:200;width:31px;height:44px;border:2px solid #fff;border-radius:6px;background:repeating-linear-gradient(45deg,#f8edc8 0 4px,#2b7650 4px 8px);box-shadow:0 3px 8px #152c1d88;pointer-events:none;transform-style:preserve-3d;backface-visibility:hidden}
+
+/* Official uploaded THULA PARTY logo */
+.brand-logo{width:76px;height:76px;object-fit:contain;display:block;flex:0 0 auto;filter:drop-shadow(0 4px 3px #245a3b88)}
+@media(max-width:520px){.brand-logo{width:60px;height:60px}.brand{gap:9px}.brand-spark{font-size:24px}}
