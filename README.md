@@ -1,16 +1,13 @@
 # Thula Party
 
-A free, browser-based multiplayer Bhabhi card game project.
+The approved single-file Bhabhi game is served from `public/index.html`. Its original HTML/CSS layout, card artwork, dealing and movement animations, turn flow, and client-side game rules are retained. The online connection is provided by a Socket.IO relay in `server.js`; the server relays room membership, game start data, and card-move messages without implementing a second set of card rules.
 
-## Current build
-This first online build provides a real-time private room lobby:
-- Create a room and receive a 6-character code.
-- Join a room by code.
+## Online rooms
+- Create a private room and share its code.
+- Join from another phone or computer.
 - Room capacity: 3–8 players.
-- Host-only start control (requires at least 3 players).
-- Live lobby updates through Socket.IO.
-
-**Important:** This is an early lobby foundation, not the completed card game. Account registration, persistent profiles, full 52-card gameplay, trick/Thulla rules, rankings, card-transfer requests, reconnect handling, and full leave-during-match rules still need implementation and testing.
+- The host starts the match once at least 3 players have joined.
+- The server relays game moves to the other room members.
 
 ## Run locally
 Requires Node.js 20 or newer.
@@ -20,7 +17,7 @@ npm install
 npm start
 ```
 
-Open http://localhost:3000.
+Open http://localhost:3000. The health endpoint is `/health`.
 
 ## Deploy
-Deploy as a Node.js web service on a host that supports persistent WebSocket connections. Set the build command to `npm install` and start command to `npm start`. The in-memory rooms reset when the server restarts.
+This project needs a Node.js host that supports persistent WebSocket connections; GitHub Pages alone cannot run the multiplayer server. A Render Blueprint configuration is included in `render.yaml`. In Render, create a new Blueprint from this GitHub repository and deploy the `thula-party` web service. The service uses `npm install` to build and `npm start` to run. Room state is held in memory and resets if the server restarts.
