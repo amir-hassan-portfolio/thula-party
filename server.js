@@ -63,7 +63,7 @@ function nextPlayer(room, fromId) {
 }
 function legalCards(room, player) {
   const g=room.game;
-  if(!g.leadSuit) return player.hand.filter(c=>c==="AS");
+  if(!g.leadSuit) return g.firstTrick ? player.hand.filter(c=>c==="AS") : [...player.hand];
   const following=player.hand.filter(c=>c.endsWith(g.leadSuit));
   if(following.length) return following;
   if(g.firstTrick) return player.hand.filter(c=>rankValue(c)<=8); // 2 through 10 only
