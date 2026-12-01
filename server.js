@@ -13,14 +13,11 @@ app.get("/health", (_req, res) => res.json({ ok: true, app: "Thula Party" }));
 
 const SUITS = ["S", "H", "C", "D"];
 const RANKS = ["2","3","4","5","6","7","8","9","10","J","Q","K","A"];
-const rankValue = card => RANKS.indexOf(card.slice(1));
-const suitName = s => ({S:"Spades",H:"Hearts",C:"Clubs",D:"Diamonds"}[s]);
+const rankValue = card => RANKS.indexOf(card.slice(0, -1));
 function cleanName(value) {
   return String(value || "Player").trim().replace(/[^a-zA-Z0-9 _-]/g, "").slice(0, 18) || "Player";
 }
-function makeDeck() {
-  return SUITS.flatMap(s => RANKS.map(r => r + s));
-}
+function makeDeck() { return SUITS.flatMap(s => RANKS.map(r => r + s)); }
 function sortHand(hand) {
   return hand.sort((a,b) => SUITS.indexOf(a.slice(-1))-SUITS.indexOf(b.slice(-1)) || rankValue(a)-rankValue(b));
 }
@@ -32,9 +29,10 @@ function publicRoom(room) {
 function publicGame(room) {
   const g=room.game;
   return { turnId:g.turnId, leaderId:g.leaderId, leadSuit:g.leadSuit, firstTrick:g.firstTrick,
-    trick:g.trick.map(t=>({playerId:t.playerId, name:room.players.find(p=>p.id===t.playerId)?.name || "Player", card:t.card, thula:t.thula})),
+    trick:g.trick.map(t=>({playerId:t.playerId, name:room.players.find(p=>p.id===t.playerId)?.name || "Player", card:t.card, thula:t.thula, openingException:t.openingException})),
     trickNumber:g.trickNumber, lastWinnerId:g.lastWinnerId, message:g.message,
-    finished:room.status==="finished", winnerIds:room.players.filter(p=>p.place && p.place!==room.players.length).sort((a,b)=>a.place-b.place).map(p=>p.id),
+    discardCount:g.discardPile.length, lastOutcome:g.lastOutcome,
+    finished:room.status==="finished",
     bhabiId:room.players.find(p=>p.place===room.players.length)?.id || null };
 }
 function sendRoom(room) { io.to(room.code).emit("room:update", publicRoom(room)); }
@@ -53,7 +51,9 @@ function startGame(room) {
   room.players.forEach(p=>sortHand(p.hand));
   const starter=room.players.find(p=>p.hand.includes("AS"));
   room.status="playing";
-  room.game={turnId:starter.id,leaderId:starter.id,leadSuit:null,firstTrick:true,trick:[],trickNumber:1,lastWinnerId:null,message:starter.name+" has A♠ and starts."};
+  room.game={turnId:starter.id,leaderId:starter.id,leadSuit:null,firstTrick:true,trick:[],trickNumber:1,
+    lastWinnerId:null,message:starter.name+" holds A♠ and leads the opening trick.",
+    discardPile:[],lastOutcome:null};
 }
 function activePlayers(room) { return room.players.filter(p=>!p.place); }
 function nextPlayer(room, fromId) {
@@ -66,31 +66,61 @@ function legalCards(room, player) {
   if(!g.leadSuit) return g.firstTrick ? player.hand.filter(c=>c==="AS") : [...player.hand];
   const following=player.hand.filter(c=>c.endsWith(g.leadSuit));
   if(following.length) return following;
-  if(g.firstTrick) return player.hand.filter(c=>rankValue(c)<=8); // 2 through 10 only
-  return [...player.hand];
+  if(g.firstTrick) return player.hand.filter(c=>rankValue(c)<=8); // opening exception: 2 through 10, not Thulla
+  return [...player.hand]; // unable to follow: any card, and this triggers Thulla
 }
 function finishPlaces(room) {
   const empty=room.players.filter(p=>!p.place && p.hand.length===0);
   for(const p of empty){p.place=room.players.filter(x=>x.place).length+1;}
 }
-function resolveTrick(room) {
-  const g=room.game;
-  const winnerEntry=g.trick.filter(t=>!t.thula && t.card.endsWith(g.leadSuit)).sort((a,b)=>rankValue(b.card)-rankValue(a.card))[0];
-  const winner=room.players.find(p=>p.id===winnerEntry.playerId);
-  const won=g.trick.map(t=>t.card);
-  winner.hand.push(...won); sortHand(winner.hand);
-  const playedCount=g.trick.length;
-  finishPlaces(room);
-  const out=room.players.filter(p=>p.place).map(p=>p.name+" finished "+p.place+(p.place===1?"st":p.place===2?"nd":p.place===3?"rd":"th"));
-  g.lastWinnerId=winner.id; g.leaderId=winner.id; g.turnId=winner.id;
-  g.message=winner.name+" wins the trick and collects "+playedCount+" cards back into their hand."+ (out.length?" "+out.join(", ")+".":"");
-  g.trick=[]; g.leadSuit=null; g.firstTrick=false; g.trickNumber++;
+function endGameIfNeeded(room) {
   const remaining=activePlayers(room);
   if(remaining.length<=1){
-    const last=remaining[0];
-    if(last){last.place=room.players.length;g.message+=" "+last.name+" is Bhabi.";}
-    room.status="finished"; g.turnId=null; return;
+    if(remaining[0])remaining[0].place=room.players.length;
+    room.status="finished";room.game.turnId=null;
+    room.game.message += remaining[0] ? " "+remaining[0].name+" is Bhabhi." : "";
+    return true;
   }
+  return false;
+}
+function highestLedSuitEntry(g) {
+  return g.trick.filter(t=>t.card.endsWith(g.leadSuit))
+    .sort((a,b)=>rankValue(b.card)-rankValue(a.card))[0];
+}
+function resolveCleanTrick(room) {
+  const g=room.game, top=highestLedSuitEntry(g);
+  if(!top){g.message="The trick could not be resolved.";return;}
+  const leader=room.players.find(p=>p.id===top.playerId);
+  const count=g.trick.length;
+  g.discardPile.push(...g.trick.map(t=>t.card));
+  g.lastOutcome="clean";
+  g.lastWinnerId=leader.id;
+  finishPlaces(room);
+  g.trick=[];
+  g.leadSuit=null;
+  g.firstTrick=false;
+  g.trickNumber++;
+  if(endGameIfNeeded(room))return;
+  g.leaderId=leader.id;g.turnId=leader.id;
+  g.message="Clean trick! Cards go to the side deck. "+leader.name+" leads next.";
+}
+function resolveThulla(room) {
+  const g=room.game, top=highestLedSuitEntry(g);
+  if(!top){g.message="Thulla!";return;}
+  const burdened=room.players.find(p=>p.id===top.playerId);
+  const cards=g.trick.map(t=>t.card);
+  burdened.hand.push(...cards);sortHand(burdened.hand);
+  g.lastOutcome="thulla";
+  g.lastWinnerId=burdened.id;
+  g.trick=[];
+  g.leadSuit=null;
+  g.firstTrick=false;
+  g.trickNumber++;
+  finishPlaces(room);
+  if(burdened.place){burdened.place=null;} // picking up the table means they have not escaped
+  if(endGameIfNeeded(room))return;
+  g.leaderId=burdened.id;g.turnId=burdened.id;
+  g.message="THULLA! "+burdened.name+" must pick up all table cards and lead next.";
 }
 function playCard(room, player, card) {
   const g=room.game;
@@ -98,17 +128,23 @@ function playCard(room, player, card) {
   if(g.turnId!==player.id)return {ok:false,error:"Wait for your turn."};
   if(!player.hand.includes(card))return {ok:false,error:"That card is not in your hand."};
   const allowed=legalCards(room,player);
-  if(!allowed.includes(card))return {ok:false,error:g.firstTrick && g.leadSuit && !player.hand.some(c=>c.endsWith(g.leadSuit)) ? "On the first trick, when you have no Spades, play a card from 2 to 10." : "You must follow the suit that was led."};
-  const thula=!!g.leadSuit && !card.endsWith(g.leadSuit);
+  if(!allowed.includes(card))return {ok:false,error:g.firstTrick && g.leadSuit && !player.hand.some(c=>c.endsWith(g.leadSuit)) ? "Opening trick exception: play a card from 2 to 10 only." : "You must follow the led suit if you can."};
+  const offSuit=!!g.leadSuit && !card.endsWith(g.leadSuit);
+  const openingException=offSuit && g.firstTrick;
+  const thula=offSuit && !g.firstTrick;
   player.hand.splice(player.hand.indexOf(card),1);
   if(!g.leadSuit)g.leadSuit=card.slice(-1);
-  g.trick.push({playerId:player.id,card,thula});
-  const stillToPlay=room.players.filter(p=>!p.place && !g.trick.some(t=>t.playerId===p.id));
-  if(stillToPlay.length===0){resolveTrick(room);}
+  g.trick.push({playerId:player.id,card,thula,openingException});
+  if(thula){
+    resolveThulla(room); // Thulla stops the trick immediately
+    return {ok:true};
+  }
+  const everyonePlayed=activePlayers(room).every(p=>g.trick.some(t=>t.playerId===p.id));
+  if(everyonePlayed)resolveCleanTrick(room);
   else {
     const next=nextPlayer(room,player.id);
     g.turnId=next?.id || null;
-    g.message=thula?player.name+" played Thula.":player.name+" played "+card+".";
+    g.message=openingException ? player.name+" used the opening 2–10 exception (not Thulla)." : player.name+" played "+card+".";
   }
   return {ok:true};
 }
