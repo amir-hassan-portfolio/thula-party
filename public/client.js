@@ -45,7 +45,8 @@ function animateOutcome(previous,next,players){
   ghost.animate([{transform:"translate(0,0) rotate(0deg) scale(1)",opacity:1},{transform:"translate("+dx+"px,"+dy+"px) rotate("+(i%2?18:-18)+"deg) scale(.35)",opacity:.15}],{duration,delay:i*55,easing:"cubic-bezier(.22,.75,.25,1)",fill:"forwards"}).onfinish=()=>ghost.remove();
  });
 }
-\nfunction renderGame(room){
+
+function renderGame(room){
  const g=room.game;if(!g)return;
  $("gameRoomTitle").textContent=room.code;
  $("tablePlayers").innerHTML="";
