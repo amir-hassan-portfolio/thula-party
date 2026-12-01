@@ -71,3 +71,8 @@ button{font:800 14px Trebuchet MS,system-ui;cursor:pointer;border:0;border-radiu
 .seat-ring.players-8 .seat-5{left:13%;bottom:-18px;transform:none}
 .seat-ring.players-8 .seat-6{left:0;top:35%;transform:none}
 .seat-ring.players-8 .seat-7{left:18%;top:0;transform:none}
+
+/* Card arrival/deal and hand reordering motion */
+@keyframes deal-card{from{opacity:0;transform:translateY(38px) rotate(8deg) scale(.8)}to{opacity:1;transform:translateY(0) rotate(0) scale(1)}}
+.hand .playing-card{animation:deal-card .32s both;animation-delay:calc(var(--i)*22ms)}
+.hand .playing-card.playable{animation:deal-card .32s both,playable-glow 1.2s infinite alternate;animation-delay:calc(var(--i)*22ms),0s}
