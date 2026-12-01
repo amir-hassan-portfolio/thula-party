@@ -23,12 +23,12 @@ function sortHand(hand) {
 }
 function publicRoom(room) {
   return { code: room.code, hostId: room.hostId, status: room.status,
-    players: room.players.map(p => ({ id:p.id, name:p.name, connected:p.connected, cardCount:p.hand?.length ?? 0, place:p.place || null })),
+    players: room.players.map(p => ({ id:p.id, name:p.name, connected:p.connected, left:!!p.left, cardCount:p.hand?.length ?? 0, place:p.place || null })),
     game: room.status === "playing" || room.status === "finished" ? publicGame(room) : null };
 }
 function publicGame(room) {
   const g=room.game;
-  return { turnId:g.turnId, leaderId:g.leaderId, leadSuit:g.leadSuit, firstTrick:g.firstTrick,
+  return { turnId:g.turnId, turnDeadline:g.turnDeadline || null, leaderId:g.leaderId, leadSuit:g.leadSuit, firstTrick:g.firstTrick,
     trick:g.trick.map(t=>({playerId:t.playerId, name:room.players.find(p=>p.id===t.playerId)?.name || "Player", card:t.card, thula:t.thula, openingException:t.openingException})),
     trickNumber:g.trickNumber, lastWinnerId:g.lastWinnerId, message:g.message,
     discardCount:g.discardPile.length, lastOutcome:g.lastOutcome,
@@ -40,25 +40,32 @@ function sendPrivateHands(room) {
   for (const p of room.players) if (p.connected) io.to(p.id).emit("hand:update", { hand:p.hand ? [...p.hand] : [], legal: room.status === "playing" && room.game.turnId === p.id ? legalCards(room, p) : [] });
 }
 function sendState(room) { sendRoom(room); sendPrivateHands(room); }
+function setTurn(room, playerId) {
+ const g=room.game; if(g.turnTimer)clearTimeout(g.turnTimer);
+ g.turnId=playerId||null; g.turnDeadline=playerId?Date.now()+10000:null;
+ if(!playerId||room.status!=="playing")return;
+ g.turnTimer=setTimeout(()=>{if(room.status!=="playing"||g.turnId!==playerId)return;const p=room.players.find(x=>x.id===playerId&&!x.left&&!x.place);if(!p)return;const choices=legalCards(room,p);if(choices.length){playCard(room,p,choices[0]);g.message+=" (10-second timeout: an available card was played automatically.)";sendState(room);}},10000);
+}
 function shuffle(a) {
   for(let i=a.length-1;i>0;i--){const j=crypto.randomInt(i+1);[a[i],a[j]]=[a[j],a[i]];}
   return a;
 }
 function startGame(room) {
   const deck=shuffle(makeDeck());
-  room.players.forEach(p=>{p.hand=[];p.place=null;});
+  room.players.forEach(p=>{p.hand=[];p.place=null;p.left=false;});
   deck.forEach((card,i)=>room.players[i%room.players.length].hand.push(card));
   room.players.forEach(p=>sortHand(p.hand));
   const starter=room.players.find(p=>p.hand.includes("AS"));
   room.status="playing";
-  room.game={turnId:starter.id,leaderId:starter.id,leadSuit:null,firstTrick:true,trick:[],trickNumber:1,
+  room.game={turnId:starter.id,turnDeadline:null,turnTimer:null,leaderId:starter.id,leadSuit:null,firstTrick:true,trick:[],trickNumber:1,
     lastWinnerId:null,message:starter.name+" holds A♠ and leads the opening trick.",
     discardPile:[],lastOutcome:null};
+ setTurn(room,starter.id);
 }
-function activePlayers(room) { return room.players.filter(p=>!p.place); }
+function activePlayers(room) { return room.players.filter(p=>!p.place&&!p.left); }
 function nextPlayer(room, fromId) {
   const all=room.players, start=all.findIndex(p=>p.id===fromId);
-  for(let n=1;n<=all.length;n++){const p=all[(start+n)%all.length];if(p && !p.place)return p;}
+  for(let n=1;n<=all.length;n++){const p=all[(start+n)%all.length];if(p && !p.place&&!p.left)return p;}
   return null;
 }
 function legalCards(room, player) {
@@ -77,7 +84,7 @@ function endGameIfNeeded(room) {
   const remaining=activePlayers(room);
   if(remaining.length<=1){
     if(remaining[0])remaining[0].place=room.players.length;
-    room.status="finished";room.game.turnId=null;
+    room.status="finished";if(room.game.turnTimer)clearTimeout(room.game.turnTimer);room.game.turnDeadline=null;room.game.turnId=null;
     room.game.message += remaining[0] ? " "+remaining[0].name+" is Bhabhi." : "";
     return true;
   }
@@ -101,7 +108,7 @@ function resolveCleanTrick(room) {
   g.firstTrick=false;
   g.trickNumber++;
   if(endGameIfNeeded(room))return;
-  g.leaderId=leader.id;g.turnId=leader.id;
+  g.leaderId=leader.id;setTurn(room,leader.id);
   g.message="Clean trick! Cards go to the side deck. "+leader.name+" leads next.";
 }
 function resolveThulla(room) {
@@ -119,7 +126,7 @@ function resolveThulla(room) {
   finishPlaces(room);
   if(burdened.place){burdened.place=null;} // picking up the table means they have not escaped
   if(endGameIfNeeded(room))return;
-  g.leaderId=burdened.id;g.turnId=burdened.id;
+  g.leaderId=burdened.id;setTurn(room,burdened.id);
   g.message="THULLA! "+burdened.name+" must pick up all table cards and lead next.";
 }
 function playCard(room, player, card) {
@@ -143,23 +150,30 @@ function playCard(room, player, card) {
   if(everyonePlayed)resolveCleanTrick(room);
   else {
     const next=nextPlayer(room,player.id);
-    g.turnId=next?.id || null;
+    setTurn(room,next?.id || null);
     g.message=openingException ? player.name+" used the opening 2–10 exception (not Thulla)." : player.name+" played "+card+".";
   }
   return {ok:true};
 }
 function leaveRoom(socket) {
-  const code=socket.data.roomCode;
-  if(!code)return;
-  const room=rooms.get(code);socket.data.roomCode=null;socket.leave(code);
-  if(!room)return;
-  const player=room.players.find(p=>p.id===socket.id);
-  if(player)player.connected=false;
-  if(room.status==="waiting"){
-    room.players=room.players.filter(p=>p.id!==socket.id);
-    if(!room.players.length)rooms.delete(code);
-    else {if(room.hostId===socket.id)room.hostId=room.players[0].id;sendRoom(room);}
-  } else sendRoom(room);
+ const code=socket.data.roomCode;if(!code)return;
+ const room=rooms.get(code);socket.data.roomCode=null;socket.leave(code);if(!room)return;
+ const player=room.players.find(p=>p.id===socket.id);if(!player)return;
+ if(room.status==="waiting"){room.players=room.players.filter(p=>p.id!==socket.id);if(!room.players.length)rooms.delete(code);else{if(room.hostId===socket.id)room.hostId=room.players[0].id;sendRoom(room);}return;}
+ if(room.status==="playing"){
+  const g=room.game,wasTurn=g.turnId===player.id;
+  player.left=true;player.connected=false;player.hand=[];
+  g.trick=g.trick.filter(t=>t.playerId!==player.id);
+  if(!g.trick.length)g.leadSuit=null;
+  if(wasTurn)setTurn(room,nextPlayer(room,player.id)?.id||null);
+  if(activePlayers(room).length<=1){
+   const last=activePlayers(room)[0];if(last)last.place=room.players.filter(p=>!p.left).length;
+   room.status="finished";if(g.turnTimer)clearTimeout(g.turnTimer);g.turnId=null;g.turnDeadline=null;
+   g.message=last?player.name+" left. "+last.name+" is Bhabhi.":player.name+" left. Game ended.";
+  }else g.message=player.name+" left the game. Their cards have been removed.";
+  sendState(room);return;
+ }
+ player.left=true;player.connected=false;player.hand=[];sendRoom(room);
 }
 io.on("connection",socket=>{
   socket.on("room:create",({name}={},cb=()=>{})=>{
