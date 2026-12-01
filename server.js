@@ -25,6 +25,7 @@ function leaveRoom(socket) {
   if (!code) return;
   const room = rooms.get(code);
   socket.data.roomCode = null;
+  socket.leave(code);
   if (!room) return;
   room.players = room.players.filter(p => p.id !== socket.id);
   if (room.players.length === 0) rooms.delete(code);
@@ -47,7 +48,6 @@ io.on("connection", socket => {
     if (!room) return cb({ ok: false, error: "Room not found." });
     if (room.status !== "waiting") return cb({ ok: false, error: "This game has already started." });
     if (room.players.length >= 8) return cb({ ok: false, error: "Room is full (8 players maximum)." });
-    if (room.players.length >= 8) return cb({ ok: false, error: "Room is full." });
     room.players.push({ id: socket.id, name: cleanName(name), connected: true });
     socket.join(room.code); socket.data.roomCode = room.code;
     cb({ ok: true, room: publicRoom(room) }); broadcast(room);
@@ -60,7 +60,7 @@ io.on("connection", socket => {
     room.status = "playing"; broadcast(room);
     cb?.({ ok: true });
   });
-  socket.on("room:leave", () => { leaveRoom(socket); socket.leave(socket.data.roomCode || ""); });
+  socket.on("room:leave", () => leaveRoom(socket));
   socket.on("disconnect", () => leaveRoom(socket));
 });
 server.listen(PORT, () => console.log(`Thula Party running on port ${PORT}`));
