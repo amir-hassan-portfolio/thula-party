@@ -27,6 +27,22 @@ function showLobby(room){
  if(playing)renderGame(room);
 }
 
+
+function animateDealToSeats(room){
+ const table=document.querySelector(".table-wood");
+ const seats=[...document.querySelectorAll(".avatar-seat")];
+ if(!table||!seats.length)return;
+ const rect=table.getBoundingClientRect(),startX=rect.left+rect.width/2,startY=rect.top+rect.height/2;
+ for(let i=0;i<52;i++){
+  const seat=seats[i%seats.length],to=seat.getBoundingClientRect();
+  const card=document.createElement("div");card.className="deal-flight-card";
+  card.style.left=startX+"px";card.style.top=startY+"px";
+  document.body.append(card);
+  const dx=to.left+to.width/2-startX,dy=to.top+to.height/2-startY;
+  card.animate([{transform:"translate(-50%,-50%) translate(0,0) rotateY(0) scale(.5)",opacity:0},{opacity:1,offset:.12},{transform:"translate(-50%,-50%) translate("+dx+"px,"+dy+"px) rotateY(540deg) rotateZ("+(i%2?16:-16)+"deg) scale(.72)",opacity:0}],{duration:520,delay:i*52,easing:"cubic-bezier(.2,.7,.2,1)",fill:"forwards"}).onfinish=()=>card.remove();
+ }
+}
+
 function animateOutcome(previous,next,players){
  if(!previous?.trick?.length||!next||next.trick?.length||!["clean","thulla"].includes(next.lastOutcome))return;
  const sourceCards=[...document.querySelectorAll("#trickCards .playing-card")];
@@ -80,6 +96,6 @@ $("joinBtn").onclick=()=>{msg("notice","");socket.emit("room:join",{name:playerN
 $("startBtn").onclick=()=>socket.emit("room:start",r=>{if(!r?.ok)msg("lobbyNotice",r?.error);});
 $("leaveBtn").onclick=$("leaveGameBtn").onclick=()=>{socket.emit("room:leave");currentRoom=null;hand=[];legal=[];$("game").classList.add("hidden");$("lobby").classList.add("hidden");$("welcome").classList.remove("hidden");};
 $("copyBtn").onclick=async()=>{if(!currentRoom)return;try{await navigator.clipboard.writeText(currentRoom.code);$("copyBtn").textContent="Copied!";}catch{$("copyBtn").textContent="Code: "+currentRoom.code;}};
-socket.on("room:update",room=>{if(currentRoom?.code===room.code){animateOutcome(currentRoom.game,room.game,room.players);showLobby(room);}});
+socket.on("room:update",room=>{if(currentRoom?.code===room.code){const starting=!currentRoom.game&&room.status==="playing";animateOutcome(currentRoom.game,room.game,room.players);showLobby(room);if(starting)animateDealToSeats(room);}});
 socket.on("hand:update",data=>{hand=data.hand||[];legal=data.legal||[];if(currentRoom?.game){renderGame(currentRoom);if(currentRoom.game.trickNumber===1&&!currentRoom.game.trick.length){[...$("hand").querySelectorAll(".playing-card")].forEach((el,i)=>{el.classList.add("deal-in");el.style.setProperty("--deal-i",i);});}}});
 socket.on("connect_error",()=>msg("notice","Cannot connect to the game server. Refresh and try again."));
