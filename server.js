@@ -33,7 +33,7 @@ function publicGame(room) {
     trickNumber:g.trickNumber, lastWinnerId:g.lastWinnerId, message:g.message,
     discardCount:g.discardPile.length, lastOutcome:g.lastOutcome,
     finished:room.status==="finished",
-    bhabiId:room.players.find(p=>p.place===room.players.length)?.id || null };
+    bhabiId:room.players.find(p=>p.place===room.players.filter(x=>!x.left).length)?.id || null };
 }
 function sendRoom(room) { io.to(room.code).emit("room:update", publicRoom(room)); }
 function sendPrivateHands(room) {
@@ -83,7 +83,7 @@ function finishPlaces(room) {
 function endGameIfNeeded(room) {
   const remaining=activePlayers(room);
   if(remaining.length<=1){
-    if(remaining[0])remaining[0].place=room.players.length;
+    if(remaining[0])remaining[0].place=room.players.filter(p=>!p.left).length;
     room.status="finished";if(room.game.turnTimer)clearTimeout(room.game.turnTimer);room.game.turnDeadline=null;room.game.turnId=null;
     room.game.message += remaining[0] ? " "+remaining[0].name+" is Bhabhi." : "";
     return true;
@@ -170,7 +170,11 @@ function leaveRoom(socket) {
    const last=activePlayers(room)[0];if(last)last.place=room.players.filter(p=>!p.left).length;
    room.status="finished";if(g.turnTimer)clearTimeout(g.turnTimer);g.turnId=null;g.turnDeadline=null;
    g.message=last?player.name+" left. "+last.name+" is Bhabhi.":player.name+" left. Game ended.";
-  }else g.message=player.name+" left the game. Their cards have been removed.";
+  }else {
+   const allRemainingHavePlayed=activePlayers(room).every(p=>g.trick.some(t=>t.playerId===p.id));
+   if(allRemainingHavePlayed && g.trick.length) resolveCleanTrick(room);
+   g.message=player.name+" left the game. Their cards have been removed.";
+  }
   sendState(room);return;
  }
  player.left=true;player.connected=false;player.hand=[];sendRoom(room);
