@@ -1,28 +1,8 @@
 <!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#102b22"><title>Thula Party</title>
-  <link rel="stylesheet" href="/style.css">
-</head>
-<body>
-  <main class="shell">
-    <header class="brand"><div class="mark">♠</div><div><h1>THULA PARTY</h1><p>PLAY WITH FRIENDS. ESCAPE THE BHABI.</p></div></header>
-    <section class="panel" id="welcome">
-      <h2>Welcome to the table</h2><p class="muted">Enter a player name to create a room or join your friends.</p>
-      <label for="playerName">Your player name</label><input id="playerName" maxlength="18" placeholder="Enter username" autocomplete="nickname">
-      <div class="actions"><button id="createBtn">Create a room</button></div>
-      <div class="join"><input id="roomCode" maxlength="6" placeholder="ROOM CODE"><button class="secondary" id="joinBtn">Join room</button></div>
-      <p class="notice" id="notice" role="status"></p>
-    </section>
-    <section class="panel hidden" id="lobby">
-      <div class="room-head"><div><span class="eyebrow">PRIVATE ROOM</span><h2 id="roomTitle">Room</h2></div><button class="secondary" id="copyBtn">Copy invite code</button></div>
-      <p class="muted">Share this code with friends. Rooms support 3–8 players.</p>
-      <div class="players" id="players"></div>
-      <p class="notice" id="lobbyNotice" role="status"></p>
-      <div class="actions"><button id="startBtn">Start game</button><button class="secondary" id="leaveBtn">Leave room</button></div>
-    </section>
-    <footer>Free to play · 3–8 players · Early development build</footer>
-  </main>
-  <script src="/socket.io/socket.io.js"></script><script src="/client.js"></script>
-</body></html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#102b22"><title>Thula Party</title><link rel="stylesheet" href="/style.css"></head>
+<body><main class="shell">
+<header class="brand"><div class="mark">♠</div><div><h1>THULA PARTY</h1><p>PLAY WITH FRIENDS. ESCAPE THE BHABI.</p></div></header>
+<section class="panel" id="welcome"><h2>Welcome to the table</h2><p class="muted">Enter a player name to create a private room or join your friends.</p><label for="playerName">Your player name</label><input id="playerName" maxlength="18" placeholder="Enter username" autocomplete="nickname"><div class="actions"><button id="createBtn">Create a room</button></div><div class="join"><input id="roomCode" maxlength="6" placeholder="ROOM CODE"><button class="secondary" id="joinBtn">Join room</button></div><p class="notice" id="notice" role="status"></p></section>
+<section class="panel hidden" id="lobby"><div class="room-head"><div><span class="eyebrow">PRIVATE ROOM</span><h2 id="roomTitle">Room</h2></div><button class="secondary" id="copyBtn">Copy invite code</button></div><p class="muted">Share this code with friends. Rooms support 3–8 players.</p><div class="players" id="players"></div><p class="notice" id="lobbyNotice" role="status"></p><div class="actions"><button id="startBtn">Start game</button><button class="secondary" id="leaveBtn">Leave room</button></div></section>
+<section class="panel game-panel hidden" id="game"><div class="room-head"><div><span class="eyebrow">LIVE MATCH</span><h2 id="gameRoomTitle">Room</h2></div><button class="secondary" id="leaveGameBtn">Leave match</button></div><div class="table-top"><div><span class="eyebrow">CURRENT TURN</span><h2 id="turnText">Waiting</h2></div><span class="round-tag">THULA PARTY</span></div><div class="seats" id="tablePlayers"></div><div class="felt"><div class="felt-label">TRICK ON THE TABLE</div><div class="trick-cards" id="trickCards"></div></div><p class="game-message" id="gameMessage"></p><div class="hand-area"><div class="hand-title"><strong>Your cards</strong><span>Sorted by suit and value</span></div><div class="hand" id="hand"></div></div><p class="notice" id="gameNotice" role="status"></p><p class="muted" id="newGameHint"></p></section>
+<footer>Free to play · 3–8 players · Multiplayer beta</footer></main><script src="/socket.io/socket.io.js"></script><script src="/client.js"></script></body></html>
