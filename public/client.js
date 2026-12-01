@@ -31,6 +31,7 @@ function renderGame(room){
  $("gameRoomTitle").textContent=room.code;
  $("tablePlayers").innerHTML="";
  const count=room.players.length;
+ $("tablePlayers").className="seat-ring players-"+count;
  room.players.forEach((p,i)=>{
   const el=document.createElement("div");el.className="avatar-seat seat-"+i+(p.id===g.turnId?" active":"")+(p.place?" finished":"");
   const face=document.createElement("div");face.className="avatar-face";face.textContent=["🦊","🐼","🐸","🐯","🐻","🐰","🐨","🦁"][i];
