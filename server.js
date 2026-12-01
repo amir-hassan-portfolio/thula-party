@@ -37,7 +37,7 @@ function publicGame(room) {
 }
 function sendRoom(room) { io.to(room.code).emit("room:update", publicRoom(room)); }
 function sendPrivateHands(room) {
-  for (const p of room.players) if (p.connected) io.to(p.id).emit("hand:update", { hand:p.hand ? [...p.hand] : [] });
+  for (const p of room.players) if (p.connected) io.to(p.id).emit("hand:update", { hand:p.hand ? [...p.hand] : [], legal: room.status === "playing" && room.game.turnId === p.id ? legalCards(room, p) : [] });
 }
 function sendState(room) { sendRoom(room); sendPrivateHands(room); }
 function shuffle(a) {
