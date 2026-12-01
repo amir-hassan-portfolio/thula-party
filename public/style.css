@@ -97,8 +97,16 @@ button{font:800 14px Trebuchet MS,system-ui;cursor:pointer;border:0;border-radiu
 
 /* Gameplay polish: make deal and trick animations unmistakable */
 .card-flight{will-change:transform,opacity;filter:drop-shadow(0 10px 7px #172b1c88)}
-.trick-card{animation:trick-land .38s cubic-bezier(.18,.78,.25,1.2) both}
+.played-card{animation:trick-land .38s cubic-bezier(.18,.78,.25,1.2) both}
 @keyframes trick-land{0%{opacity:0;transform:translateY(-35px) rotate(-14deg) scale(.72)}75%{opacity:1;transform:translateY(4px) rotate(3deg) scale(1.06)}100%{opacity:1;transform:translateY(0) rotate(0) scale(1)}}
-.hand .card{transform-origin:50% 100%;transition:transform .2s ease,filter .2s ease,margin .2s ease}
-.hand .card:not(:disabled):hover{transform:translateY(-13px) rotate(-2deg);filter:drop-shadow(0 10px 6px #102b1d55);z-index:5}
-@media(prefers-reduced-motion:reduce){.card-flight,.trick-card,.hand .card{animation:none!important;transition:none!important}}
+.hand .playing-card{transform-origin:50% 100%;transition:transform .2s ease,filter .2s ease,margin .2s ease}
+.hand .playing-card:not(:disabled):hover{transform:translateY(-13px) rotate(-2deg);filter:drop-shadow(0 10px 6px #102b1d55);z-index:5}
+@media(prefers-reduced-motion:reduce){.card-flight,.played-card,.hand .playing-card{animation:none!important;transition:none!important}}
+
+/* Extra depth and tactile card interaction */
+.played-card{transform-style:preserve-3d;filter:drop-shadow(0 8px 5px #102c1d66)}
+.playing-card.playable{box-shadow:inset 0 1px 0 #fff,0 2px 0 #d4c8a6,0 7px 13px #123b2688,0 0 0 2px #ffe47b}
+.playing-card.dimmed{filter:grayscale(.7);opacity:.55}
+.avatar-seat.active{animation:seat-turn-pulse 1s ease-in-out infinite alternate}
+@keyframes seat-turn-pulse{to{transform:translateY(-5px) scale(1.035);box-shadow:0 0 0 4px #ffe47b,0 8px 0 #8b572b,0 14px 20px #214a3266}}
+@media(max-width:520px){.table-wood{min-height:390px;border-width:10px;padding:20px 12px}.table-centre{width:66%}.side-deck{transform:scale(.82);transform-origin:right bottom}}
