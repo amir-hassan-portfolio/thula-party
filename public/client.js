@@ -1,6 +1,6 @@
 const socket=io();
 const $=id=>document.getElementById(id);
-let currentRoom=null,hand=[],legal=[];
+let currentRoom=null,hand=[],legal=[],timerTick=null;
 const suits={S:"♠",H:"♥",C:"♣",D:"♦"};
 const red=c=>["H","D"].includes(c.slice(-1));
 const label=c=>c.slice(0,-1)+suits[c.slice(-1)];
@@ -53,10 +53,10 @@ function renderGame(room){
  const count=room.players.length;
  $("tablePlayers").className="seat-ring players-"+count;
  room.players.forEach((p,i)=>{
-  const el=document.createElement("div");el.className="avatar-seat seat-"+i+(p.id===g.turnId?" active":"")+(p.place?" finished":"");
+  const el=document.createElement("div");el.className="avatar-seat seat-"+i+(p.id===g.turnId?" active":"")+(p.place?" finished":"")+(p.left?" player-left":"");
   const face=document.createElement("div");face.className="avatar-face";face.textContent=["🦊","🐼","🐸","🐯","🐻","🐰","🐨","🦁"][i];
   const nm=document.createElement("strong");nm.textContent=p.name;
-  const ct=document.createElement("small");ct.textContent=p.place?(p.place===count?"BHABHI":"ESCAPED #"+p.place):p.cardCount+" cards";
+  const ct=document.createElement("small");ct.textContent=p.left?"LEFT":p.place?(p.place===count?"BHABHI":"ESCAPED #"+p.place):p.cardCount+" cards";
   const turn=document.createElement("span");turn.className="turn-dot";turn.textContent=p.id===g.turnId?"YOUR TURN":"";
   el.append(face,nm,ct,turn);$("tablePlayers").append(el);
  });
@@ -72,6 +72,7 @@ function renderGame(room){
  $("gameNotice").textContent=g.finished?"RESULTS: "+room.players.slice().sort((a,b)=>(a.place||99)-(b.place||99)).map(p=>p.place===count?"Bhabhi: "+p.name:"#"+p.place+" "+p.name).join(" · "):"";
  $("newGameHint").textContent=g.finished?"Match complete! Create a new room to play again.":"";
  if(g.lastOutcome==="thulla") $("gameMessage").classList.add("thulla-message"); else $("gameMessage").classList.remove("thulla-message");
+ if(timerTick)clearInterval(timerTick);const timer=$("turnTimer");const tick=()=>{const n=g.turnDeadline?Math.max(0,Math.ceil((g.turnDeadline-Date.now())/1000)):0;timer.textContent=g.turnId?"⏱ "+n+"s":"";timer.classList.toggle("timer-urgent",n<=3&&!!g.turnId);};tick();timerTick=setInterval(tick,200);
 }
 function report(r){if(!r?.ok)msg("notice",r?.error||"Something went wrong.");else{msg("notice","");showLobby(r.room);}}
 $("createBtn").onclick=()=>{msg("notice","");socket.emit("room:create",{name:playerName()},report);};
@@ -80,5 +81,5 @@ $("startBtn").onclick=()=>socket.emit("room:start",r=>{if(!r?.ok)msg("lobbyNotic
 $("leaveBtn").onclick=$("leaveGameBtn").onclick=()=>{socket.emit("room:leave");currentRoom=null;hand=[];legal=[];$("game").classList.add("hidden");$("lobby").classList.add("hidden");$("welcome").classList.remove("hidden");};
 $("copyBtn").onclick=async()=>{if(!currentRoom)return;try{await navigator.clipboard.writeText(currentRoom.code);$("copyBtn").textContent="Copied!";}catch{$("copyBtn").textContent="Code: "+currentRoom.code;}};
 socket.on("room:update",room=>{if(currentRoom?.code===room.code){animateOutcome(currentRoom.game,room.game,room.players);showLobby(room);}});
-socket.on("hand:update",data=>{hand=data.hand||[];legal=data.legal||[];if(currentRoom?.game)renderGame(currentRoom);});
+socket.on("hand:update",data=>{hand=data.hand||[];legal=data.legal||[];if(currentRoom?.game){renderGame(currentRoom);if(currentRoom.game.trickNumber===1&&!currentRoom.game.trick.length){[...$("hand").querySelectorAll(".playing-card")].forEach((el,i)=>{el.classList.add("deal-in");el.style.setProperty("--deal-i",i);});}}});
 socket.on("connect_error",()=>msg("notice","Cannot connect to the game server. Refresh and try again."));
