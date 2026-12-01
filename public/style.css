@@ -36,3 +36,38 @@ button{font:800 14px Trebuchet MS,system-ui;cursor:pointer;border:0;border-radiu
 .thulla-message{color:#ffe29a!important;font-weight:900}
 @media(max-width:650px){body{padding:10px 8px}.brand{margin-bottom:13px}.brand-mark{width:47px;height:47px;font-size:29px}.brand h1{font-size:25px}.brand p{font-size:8px}.table-wood{min-height:390px;border-width:10px;padding:18px 8px}.table-centre{width:62%}.felt{min-height:135px;padding:8px}.turn-banner{font-size:10px;padding:7px 11px}.avatar-seat{width:76px;min-height:77px;border-radius:14px;padding:3px}.avatar-face{font-size:27px}.avatar-seat strong{font-size:10px}.avatar-seat small{font-size:8px}.seat-0{top:-13px}.seat-2{bottom:-13px}.seat-1{right:-4px}.seat-3{left:-4px}.playing-card{width:39px;height:57px}.playing-card .rank{font-size:14px}.playing-card .suit{font-size:17px}.side-deck{right:2%;bottom:15%;transform:scale(.78);transform-origin:bottom right}.garden-decor{font-size:24px}.decor-left{left:-5px}.decor-right{right:-5px}.player-hand-panel{padding:10px 8px}.hand{justify-content:flex-start;gap:3px;min-height:88px}.hand .playing-card{width:clamp(31px,8.2vw,42px);height:clamp(47px,12vw,59px)}.hand-heading{font-size:10px}.hand-heading small{font-size:9px}.game-toolbar{font-size:9px}.room-chip,.round-chip{padding:7px 10px;font-size:9px}.table-hint{font-size:9px}.trick-cards{gap:4px}.played-card small{font-size:8px}}
 @media(max-width:390px){.avatar-seat{width:67px}.avatar-face{font-size:23px}.table-wood{min-height:365px}.table-centre{width:64%}.side-deck{bottom:12%}.hand .playing-card{width:30px;height:46px}}
+
+/* Player seat layouts for 3–8 participants */
+.seat-ring.players-3 .seat-0{left:50%;top:-18px;transform:translateX(-50%)}
+.seat-ring.players-3 .seat-1{right:4%;top:auto;bottom:0;transform:none}
+.seat-ring.players-3 .seat-2{left:4%;top:auto;bottom:0;transform:none}
+.seat-ring.players-4 .seat-0{left:50%;top:-18px;transform:translateX(-50%)}
+.seat-ring.players-4 .seat-1{right:1%;top:50%;transform:translateY(-50%)}
+.seat-ring.players-4 .seat-2{left:50%;bottom:-18px;transform:translateX(-50%)}
+.seat-ring.players-4 .seat-3{left:1%;top:50%;transform:translateY(-50%)}
+.seat-ring.players-5 .seat-0{left:50%;top:-18px;transform:translateX(-50%)}
+.seat-ring.players-5 .seat-1{right:4%;top:18%;transform:none}
+.seat-ring.players-5 .seat-2{right:4%;bottom:4%;transform:none}
+.seat-ring.players-5 .seat-3{left:4%;bottom:4%;transform:none}
+.seat-ring.players-5 .seat-4{left:4%;top:18%;transform:none}
+.seat-ring.players-6 .seat-0{left:50%;top:-18px;transform:translateX(-50%)}
+.seat-ring.players-6 .seat-1{right:3%;top:20%;transform:none}
+.seat-ring.players-6 .seat-2{right:3%;bottom:3%;transform:none}
+.seat-ring.players-6 .seat-3{left:50%;bottom:-18px;transform:translateX(-50%)}
+.seat-ring.players-6 .seat-4{left:3%;bottom:3%;transform:none}
+.seat-ring.players-6 .seat-5{left:3%;top:20%;transform:none}
+.seat-ring.players-7 .seat-0{left:50%;top:-18px;transform:translateX(-50%)}
+.seat-ring.players-7 .seat-1{right:18%;top:0;transform:none}
+.seat-ring.players-7 .seat-2{right:0;top:42%;transform:none}
+.seat-ring.players-7 .seat-3{right:14%;bottom:-18px;transform:none}
+.seat-ring.players-7 .seat-4{left:14%;bottom:-18px;transform:none}
+.seat-ring.players-7 .seat-5{left:0;top:42%;transform:none}
+.seat-ring.players-7 .seat-6{left:18%;top:0;transform:none}
+.seat-ring.players-8 .seat-0{left:50%;top:-18px;transform:translateX(-50%)}
+.seat-ring.players-8 .seat-1{right:18%;top:0;transform:none}
+.seat-ring.players-8 .seat-2{right:0;top:35%;transform:none}
+.seat-ring.players-8 .seat-3{right:13%;bottom:-18px;transform:none}
+.seat-ring.players-8 .seat-4{left:50%;bottom:-18px;transform:translateX(-50%)}
+.seat-ring.players-8 .seat-5{left:13%;bottom:-18px;transform:none}
+.seat-ring.players-8 .seat-6{left:0;top:35%;transform:none}
+.seat-ring.players-8 .seat-7{left:18%;top:0;transform:none}
