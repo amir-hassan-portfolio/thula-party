@@ -94,3 +94,11 @@ button{font:800 14px Trebuchet MS,system-ui;cursor:pointer;border:0;border-radiu
 /* Official uploaded THULA PARTY logo */
 .brand-logo{width:76px;height:76px;object-fit:contain;display:block;flex:0 0 auto;filter:drop-shadow(0 4px 3px #245a3b88)}
 @media(max-width:520px){.brand-logo{width:60px;height:60px}.brand{gap:9px}.brand-spark{font-size:24px}}
+
+/* Gameplay polish: make deal and trick animations unmistakable */
+.card-flight{will-change:transform,opacity;filter:drop-shadow(0 10px 7px #172b1c88)}
+.trick-card{animation:trick-land .38s cubic-bezier(.18,.78,.25,1.2) both}
+@keyframes trick-land{0%{opacity:0;transform:translateY(-35px) rotate(-14deg) scale(.72)}75%{opacity:1;transform:translateY(4px) rotate(3deg) scale(1.06)}100%{opacity:1;transform:translateY(0) rotate(0) scale(1)}}
+.hand .card{transform-origin:50% 100%;transition:transform .2s ease,filter .2s ease,margin .2s ease}
+.hand .card:not(:disabled):hover{transform:translateY(-13px) rotate(-2deg);filter:drop-shadow(0 10px 6px #102b1d55);z-index:5}
+@media(prefers-reduced-motion:reduce){.card-flight,.trick-card,.hand .card{animation:none!important;transition:none!important}}
