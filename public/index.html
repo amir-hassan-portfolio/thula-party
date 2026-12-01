@@ -1,8 +1,28 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#102b22"><title>Thula Party</title><link rel="stylesheet" href="/style.css"></head>
-<body><main class="shell">
-<header class="brand"><div class="mark">♠</div><div><h1>THULA PARTY</h1><p>PLAY WITH FRIENDS. ESCAPE THE BHABI.</p></div></header>
-<section class="panel" id="welcome"><h2>Welcome to the table</h2><p class="muted">Enter a player name to create a private room or join your friends.</p><label for="playerName">Your player name</label><input id="playerName" maxlength="18" placeholder="Enter username" autocomplete="nickname"><div class="actions"><button id="createBtn">Create a room</button></div><div class="join"><input id="roomCode" maxlength="6" placeholder="ROOM CODE"><button class="secondary" id="joinBtn">Join room</button></div><p class="notice" id="notice" role="status"></p></section>
-<section class="panel hidden" id="lobby"><div class="room-head"><div><span class="eyebrow">PRIVATE ROOM</span><h2 id="roomTitle">Room</h2></div><button class="secondary" id="copyBtn">Copy invite code</button></div><p class="muted">Share this code with friends. Rooms support 3–8 players.</p><div class="players" id="players"></div><p class="notice" id="lobbyNotice" role="status"></p><div class="actions"><button id="startBtn">Start game</button><button class="secondary" id="leaveBtn">Leave room</button></div></section>
-<section class="panel game-panel hidden" id="game"><div class="room-head"><div><span class="eyebrow">LIVE MATCH</span><h2 id="gameRoomTitle">Room</h2></div><button class="secondary" id="leaveGameBtn">Leave match</button></div><div class="table-top"><div><span class="eyebrow">CURRENT TURN</span><h2 id="turnText">Waiting</h2></div><span class="round-tag">THULA PARTY</span></div><div class="seats" id="tablePlayers"></div><div class="felt"><div class="felt-label">TRICK ON THE TABLE</div><div class="trick-cards" id="trickCards"></div></div><p class="game-message" id="gameMessage"></p><div class="hand-area"><div class="hand-title"><strong>Your cards</strong><span>Sorted by suit and value</span></div><div class="hand" id="hand"></div></div><p class="notice" id="gameNotice" role="status"></p><p class="muted" id="newGameHint"></p></section>
-<footer>Free to play · 3–8 players · Multiplayer beta</footer></main><script src="/socket.io/socket.io.js"></script><script src="/client.js"></script></body></html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#78c9e9"><title>THULA PARTY</title><link rel="stylesheet" href="/style.css?v=3"></head>
+<body><div class="sky"><div class="cloud cloud-a"></div><div class="cloud cloud-b"></div><div class="sun"></div><div class="hills"></div></div>
+<main class="shell">
+<header class="brand"><div class="brand-mark">♠</div><div><h1>THULA PARTY</h1><p>THE FRIENDLY CARD BATTLE</p></div><span class="brand-spark">✦</span></header>
+<section class="panel welcome-panel" id="welcome"><div class="mascot">🐻</div><h2>Come play with friends!</h2><p class="muted">Create a private table or join your friends with a room code.</p><label for="playerName">YOUR NICKNAME</label><input id="playerName" maxlength="18" placeholder="Enter your name" autocomplete="nickname"><button class="primary" id="createBtn">🌟 Create a room</button><div class="join"><input id="roomCode" maxlength="6" placeholder="ROOM CODE"><button class="secondary" id="joinBtn">Join room</button></div><p class="notice" id="notice" role="status"></p></section>
+<section class="panel hidden" id="lobby"><div class="room-head"><div><span class="eyebrow">YOUR PARTY ROOM</span><h2 id="roomTitle">Room</h2></div><button class="secondary" id="copyBtn">📋 Copy code</button></div><p class="muted">Invite 2–7 friends. The party starts with at least 3 players!</p><div class="players" id="players"></div><p class="notice" id="lobbyNotice" role="status"></p><div class="actions"><button class="primary" id="startBtn">🎴 Start game</button><button class="secondary" id="leaveBtn">Leave room</button></div></section>
+<section class="game-scene hidden" id="game">
+ <div class="game-toolbar"><div class="room-chip">ROOM <strong id="gameRoomTitle">------</strong></div><div class="round-chip">🍀 THULA PARTY</div><button class="exit-btn" id="leaveGameBtn">✕</button></div>
+ <div class="table-wrap">
+  <div class="garden-decor decor-left">🌼</div><div class="garden-decor decor-right">🦋</div>
+  <div class="table-wood">
+   <div class="seat-ring" id="tablePlayers"></div>
+   <div class="table-centre">
+    <div class="turn-banner" id="turnText">Waiting for players</div>
+    <div class="felt">
+      <div class="trick-cards" id="trickCards"></div>
+      <div class="table-hint" id="gameMessage">The cards will appear here</div>
+    </div>
+   </div>
+   <div class="side-deck"><div class="deck-stack"><span>🂠</span><span>🂠</span><span>🂠</span></div><strong>DISCARD PILE</strong><small id="discardCount">0 cards</small></div>
+  </div>
+ </div>
+ <div class="player-hand-panel"><div class="hand-heading"><span>🃏 YOUR HAND</span><small id="handHint">Tap a glowing card to play</small></div><div class="hand" id="hand"></div></div>
+ <p class="notice game-notice" id="gameNotice" role="status"></p><p class="new-game-hint" id="newGameHint"></p>
+</section>
+<footer>🌻 Free to play · 3–8 players · Play with friends</footer></main>
+<script src="/socket.io/socket.io.js"></script><script src="/client.js?v=3"></script></body></html>
