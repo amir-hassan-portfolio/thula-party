@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#78c9e9"><title>THULA PARTY</title><link rel="stylesheet" href="/style.css?v=5"></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#78c9e9"><title>THULA PARTY</title><link rel="stylesheet" href="/style.css?v=6"></head>
 <body><div class="sky"><div class="cloud cloud-a"></div><div class="cloud cloud-b"></div><div class="sun"></div><div class="hills"></div></div>
 <main class="shell">
-<header class="brand"><img class="brand-logo" src="/thula-party-logo.png" alt="Thula Party logo"><div><h1>THULA PARTY</h1><p>THE FRIENDLY CARD BATTLE</p></div><span class="brand-spark">✦</span></header>
+<header class="brand"><img class="brand-logo" src="/thula-party-logo.jpg" alt="Thula Party logo"><div><h1>THULA PARTY</h1><p>THE FRIENDLY CARD BATTLE</p></div><span class="brand-spark">✦</span></header>
 <section class="panel welcome-panel" id="welcome"><div class="mascot">🐻</div><h2>Come play with friends!</h2><p class="muted">Create a private table or join your friends with a room code.</p><label for="playerName">YOUR NICKNAME</label><input id="playerName" maxlength="18" placeholder="Enter your name" autocomplete="nickname"><button class="primary" id="createBtn">🌟 Create a room</button><div class="join"><input id="roomCode" maxlength="6" placeholder="ROOM CODE"><button class="secondary" id="joinBtn">Join room</button></div><p class="notice" id="notice" role="status"></p></section>
 <section class="panel hidden" id="lobby"><div class="room-head"><div><span class="eyebrow">YOUR PARTY ROOM</span><h2 id="roomTitle">Room</h2></div><button class="secondary" id="copyBtn">📋 Copy code</button></div><p class="muted">Invite 2–7 friends. The party starts with at least 3 players!</p><div class="players" id="players"></div><p class="notice" id="lobbyNotice" role="status"></p><div class="actions"><button class="primary" id="startBtn">🎴 Start game</button><button class="secondary" id="leaveBtn">Leave room</button></div></section>
 <section class="game-scene hidden" id="game">
@@ -25,4 +25,4 @@
  <p class="notice game-notice" id="gameNotice" role="status"></p><p class="new-game-hint" id="newGameHint"></p>
 </section>
 <footer>🌻 Free to play · 3–8 players · Play with friends</footer></main>
-<script src="/socket.io/socket.io.js"></script><script src="/client.js?v=4"></script></body></html>
+<script src="/socket.io/socket.io.js"></script><script src="/client.js?v=6"></script></body></html>
