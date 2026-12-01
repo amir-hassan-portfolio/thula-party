@@ -164,7 +164,6 @@ function leaveRoom(socket) {
   const g=room.game,wasTurn=g.turnId===player.id;
   player.left=true;player.connected=false;player.hand=[];
   g.trick=g.trick.filter(t=>t.playerId!==player.id);
-  if(!g.trick.length)g.leadSuit=null;
   if(wasTurn)setTurn(room,nextPlayer(room,player.id)?.id||null);
   if(activePlayers(room).length<=1){
    const last=activePlayers(room)[0];if(last)last.place=room.players.filter(p=>!p.left).length;
