@@ -177,7 +177,7 @@ details{font-size:12px;text-align:left}
     <div id="menu" class="lb">
       <button id="solo">Play vs bots</button>
       <button id="mk">Create online room</button>
-      <div class="row"><input id="code" maxlength="6" placeholder="Room code" autocomplete="off"><button id="jn">Join</button></div>
+      <div class="row"><input id="code" maxlength="7" placeholder="Room code" autocomplete="off"><button id="jn">Join</button></div>
     </div>
     <div id="roomp" class="lb" hidden>
       <div>Room code <b id="rc" style="font-size:26px;letter-spacing:3px"></b> <button id="cp">Copy</button></div>
@@ -403,8 +403,8 @@ $('rs').onclick=()=>{$('lobby').hidden=true};
 $('lg').onclick=leaveGame;
 $('qt').onclick=()=>{leaveGame();LB().classList.add('bye');try{window.close()}catch(e){}};
 $('back').onclick=()=>{LB().classList.remove('bye');showMenu()};$('solo').onclick=startSolo;
-$('mk').onclick=()=>enter(Array.from({length:5},()=>'abcdefghjkmnpqrstuvwxyz23456789'[Math.random()*31|0]).join(''),true);
-$('jn').onclick=()=>{const c=$('code').value.toLowerCase().replace(/[^a-z0-9]/g,'');c.length>=4?enter(c,false):stat('Enter the room code')};
+$('mk').onclick=()=>enter(Array.from({length:7},()=>'abcdefghjkmnpqrstuvwxyz23456789'[Math.random()*31|0]).join(''),true);
+$('jn').onclick=()=>{const c=$('code').value.toLowerCase().replace(/[^a-z0-9]/g,'');c.length===7?enter(c,false):stat('Enter the 7-character room code')};
 $('st').onclick=hostStart;$('lv').onclick=leaveRoom;
 $('again').onclick=()=>mode==='online'?hostStart():startSolo();
 $('cp').onclick=()=>{try{navigator.clipboard.writeText($('rc').textContent);stat('Code copied')}catch(e){}};
