@@ -386,9 +386,12 @@ function notifyPeers(previous=[]){
 function playerToken(){let t=localStorage.getItem('thula-player-token');if(!t){t=(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2));localStorage.setItem('thula-player-token',t)}return t}
 function connectSocket(){
   if(typeof io!=='function'){stat('Online server connection is unavailable');return}
-  socket=io();
-  socket.on('connect',()=>{ns=socket;const saved=localStorage.getItem('thula-room-code');if(saved)enter(saved,false);else if(!room&&!$('lobby').hidden)showMenu()});
-  socket.on('disconnect',()=>{leaveVoice(false);ns=null;stat('Connection lost. Reconnecting…')});
+  socket=io({transports:['polling','websocket'],timeout:10000,reconnection:true,reconnectionAttempts:Infinity,reconnectionDelay:1000,reconnectionDelayMax:5000});
+  socket.on('connect',()=>{ns=socket;stat('Connected to game server');const saved=localStorage.getItem('thula-room-code');if(saved)enter(saved,false);else if(!room&&!$('lobby').hidden)showMenu()});
+  socket.on('connect_error',err=>{ns=null;console.error('Thula Party connection error:',err);stat('Server connection failed. Retrying… ('+(err&&err.message?err.message:'network error')+')')});
+  socket.io.on('reconnect_attempt',attempt=>{stat('Reconnecting to game server… (attempt '+attempt+')')});
+  socket.io.on('reconnect_failed',()=>stat('Cannot reach game server. Please refresh or try again later.'));
+  socket.on('disconnect',reason=>{leaveVoice(false);ns=null;stat('Connection lost ('+reason+'). Reconnecting…')});
   socket.on('room:state',data=>{const old=roomMembers;roomMembers=data.players||[];notifyPeers(old);renderLobby()});
   socket.on('room:left',data=>{const old=roomMembers;roomMembers=data.players||[];notifyPeers(old);renderLobby()});
   socket.on('room:chat:message',item=>{if(item&&typeof item.text==='string')renderSideMessage(item)});
@@ -493,8 +496,21 @@ function renderLobby(){if(!room)return;const ps=lobbyPeers(),h=isHost(),ul=$('pl
   $('st').hidden=!h;$('st').disabled=ps.length<3||ps.length>8;
   stat(ps.length>8?'Max 8 players: '+(ps.length-8)+' must leave':!ps.some(p=>p.presence.host)?'Waiting for a host… check the code':ps.length<3?'Need at least 3 players ('+ps.length+'/8)':h?'Ready! Press Start':'Waiting for the host to start… ('+ps.length+'/8)')}
 function showMenu(){$('tag').textContent=fun(TAGS);$('lobby').hidden=false;$('menu').hidden=!!room;$('roomp').hidden=!room;room?renderLobby():stat(ns?'Online play ready':'Connecting to online play…')}
+async function waitForSocket(timeout=12000){
+  if(socket&&socket.connected)return true;
+  if(!socket)return false;
+  stat('Connecting to game server…');
+  return new Promise(resolve=>{
+    let done=false;
+    const finish=ok=>{if(done)return;done=true;clearTimeout(timer);socket.off('connect',onConnect);resolve(ok)};
+    const onConnect=()=>finish(true);
+    const timer=setTimeout(()=>finish(false),timeout);
+    socket.once('connect',onConnect);
+    if(socket.connected)finish(true);
+  });
+}
 async function enter(code,host){
-  if(!socket||!socket.connected)return stat('Connecting to the online server. Try again in a moment.');
+  if(!await waitForSocket())return stat('Cannot reach game server. Please refresh and try again. If it continues, the hosting server may be offline.');
   stat('Joining…');if(room){room.leave();room=null}
   const result=await new Promise(resolve=>socket.emit('room:join',{code:code.toUpperCase(),nick:nickVal(),host,token:playerToken()},resolve));
   if(!result||!result.ok)return stat(result&&result.error||'Could not join the room');
