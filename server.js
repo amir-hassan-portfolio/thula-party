@@ -102,7 +102,8 @@ async function initialiseStorage() {
       code: row.code,
       players: players.map(p => ({ ...p, id: null, connected: false })),
       started: row.started,
-      gameData: row.game_data || null
+      gameData: row.game_data || null,
+      chatMessages: []
     });
   }
   console.log(`Restored ${rooms.size} Thula Party room(s) from PostgreSQL.`);
@@ -120,7 +121,7 @@ io.on('connection', socket => {
       let room = rooms.get(code);
       if (!room) {
         if (!input.host) return callback({ ok: false, error: 'Room not found. Ask the host to create a new room and share its latest code.' });
-        room = { code, players: [], started: false, gameData: null };
+        room = { code, players: [], started: false, gameData: null, chatMessages: [] };
         rooms.set(code, room);
       }
 
@@ -147,7 +148,8 @@ io.on('connection', socket => {
       socket.join(code);
       socket.data.roomCode = code;
       await saveRoom(room);
-      callback({ ok: true, room: roomView(room) });
+      if (!Array.isArray(room.chatMessages)) room.chatMessages = [];
+      callback({ ok: true, room: roomView(room), messages: room.chatMessages.slice(-100) });
       publish(room);
     } catch (error) {
       console.error('room:join failed:', error);
@@ -155,6 +157,21 @@ io.on('connection', socket => {
     }
   });
 
+
+
+  socket.on('room:chat', (input = {}) => {
+    const code = socket.data.roomCode;
+    const room = code && rooms.get(code);
+    const player = room?.players.find(p => p.id === socket.id && p.connected);
+    if (!room || !player) return;
+    const message = String(input.text || '').replace(/[\\u0000-\\u001f\\u007f]/g, ' ').trim().slice(0, 240);
+    if (!message) return;
+    if (!Array.isArray(room.chatMessages)) room.chatMessages = [];
+    const item = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), nick: player.nick, text: message, at: Date.now() };
+    room.chatMessages.push(item);
+    if (room.chatMessages.length > 100) room.chatMessages.splice(0, room.chatMessages.length - 100);
+    io.to(code).emit('room:chat:message', item);
+  });
 
   socket.on('voice:join', (callback = () => {}) => {
     const code = socket.data.roomCode;
