@@ -1,86 +1,179 @@
 const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
+const { Pool } = require('pg');
 
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server, { cors: { origin: true, methods: ['GET', 'POST'] } });
 const PORT = process.env.PORT || 3000;
 const rooms = new Map();
+const pool = process.env.DATABASE_URL
+  ? new Pool({ connectionString: process.env.DATABASE_URL, ssl: process.env.DATABASE_SSL === 'false' ? false : { rejectUnauthorized: false } })
+  : null;
 
 app.use(express.static('public'));
-app.get('/health', (_req, res) => res.json({ ok: true, app: 'Thula Party' }));
+app.get('/health', (_req, res) => res.json({ ok: true, app: 'Thula Party', roomStorage: pool ? 'postgres' : 'memory' }));
 
 function cleanName(value) {
   return String(value || 'Player').trim().replace(/[^\p{L}\p{N} _-]/gu, '').slice(0, 12) || 'Player';
 }
 function roomView(room) {
-  return { code: room.code, players: room.players.map(p => ({ id: p.id, nick: p.nick, host: p.host, joinedAt: p.joinedAt })) };
+  return { code: room.code, players: room.players.filter(p => p.connected).map(p => ({ id: p.id, nick: p.nick, host: p.host, joinedAt: p.joinedAt })) };
+}
+async function saveRoom(room) {
+  if (!pool) return;
+  await pool.query(
+    'INSERT INTO thula_rooms (code, players, started, game_data, updated_at) VALUES ($1, $2::jsonb, $3, $4::jsonb, NOW()) ON CONFLICT (code) DO UPDATE SET players = EXCLUDED.players, started = EXCLUDED.started, game_data = EXCLUDED.game_data, updated_at = NOW()',
+    [room.code, JSON.stringify(room.players), room.started, room.gameData ? JSON.stringify(room.gameData) : null]
+  );
+}
+async function deleteRoom(code) {
+  rooms.delete(code);
+  if (pool) await pool.query('DELETE FROM thula_rooms WHERE code = $1', [code]);
 }
 function publish(room, event = 'room:state') {
   io.to(room.code).emit(event, roomView(room));
 }
-function leave(socket) {
+async function leave(socket, disconnected = false) {
   const code = socket.data.roomCode;
   if (!code) return;
   const room = rooms.get(code);
   socket.data.roomCode = null;
   socket.leave(code);
   if (!room) return;
-  room.players = room.players.filter(p => p.id !== socket.id);
+  const player = room.players.find(p => p.id === socket.id);
+  if (!player) return;
+  if (disconnected) {
+    // Keep the player's identity and room record so a short disconnect or server restart
+    // does not destroy the private room. The same browser reconnects with its player token.
+    player.id = null;
+    player.connected = false;
+  } else {
+    room.players = room.players.filter(p => p.id !== socket.id);
+    if (!room.players.some(p => p.host)) {
+      const next = room.players.find(p => p.connected) || room.players[0];
+      if (next) next.host = true;
+    }
+  }
   if (!room.players.length) {
-    rooms.delete(code);
+    await deleteRoom(code);
     return;
   }
-  if (!room.players.some(p => p.host)) room.players[0].host = true;
+  await saveRoom(room);
   publish(room, 'room:left');
 }
 
+async function initialiseStorage() {
+  if (!pool) {
+    console.warn('DATABASE_URL is not set: room records will be temporary and reset when the server restarts.');
+    return;
+  }
+  await pool.query(`CREATE TABLE IF NOT EXISTS thula_rooms (
+    code VARCHAR(7) PRIMARY KEY,
+    players JSONB NOT NULL DEFAULT '[]'::jsonb,
+    started BOOLEAN NOT NULL DEFAULT FALSE,
+    game_data JSONB,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`);
+  await pool.query("DELETE FROM thula_rooms WHERE updated_at < NOW() - INTERVAL '24 hours'");
+  const { rows } = await pool.query("SELECT code, players, started, game_data FROM thula_rooms WHERE updated_at >= NOW() - INTERVAL '24 hours'");
+  for (const row of rows) {
+    const players = Array.isArray(row.players) ? row.players : JSON.parse(row.players || '[]');
+    rooms.set(row.code, {
+      code: row.code,
+      players: players.map(p => ({ ...p, id: null, connected: false })),
+      started: row.started,
+      gameData: row.game_data || null
+    });
+  }
+  console.log(`Restored ${rooms.size} Thula Party room(s) from PostgreSQL.`);
+}
+
 io.on('connection', socket => {
-  socket.on('room:join', (input = {}, callback = () => {}) => {
-    if (socket.data.roomCode) return callback({ ok: false, error: 'Leave your current room first.' });
-    const code = String(input.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 7);
-    if (code.length !== 7) return callback({ ok: false, error: 'Enter the 7-character room code.' });
-    let room = rooms.get(code);
-    if (!room) {
-      if (!input.host) return callback({ ok: false, error: 'Room not found.' });
-      room = { code, players: [], started: false };
-      rooms.set(code, room);
+  socket.on('room:join', async (input = {}, callback = () => {}) => {
+    try {
+      if (socket.data.roomCode) return callback({ ok: false, error: 'Leave your current room first.' });
+      const code = String(input.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 7);
+      const token = String(input.token || '').slice(0, 100);
+      if (code.length !== 7) return callback({ ok: false, error: 'Enter the 7-character room code.' });
+      if (token.length < 16) return callback({ ok: false, error: 'Could not verify this device. Refresh and try again.' });
+
+      let room = rooms.get(code);
+      if (!room) {
+        if (!input.host) return callback({ ok: false, error: 'Room not found. Ask the host to create a new room and share its latest code.' });
+        room = { code, players: [], started: false, gameData: null };
+        rooms.set(code, room);
+      }
+
+      let player = room.players.find(p => p.token === token);
+      if (room.started && !player) return callback({ ok: false, error: 'This game has already started.' });
+      if (!player && input.host && room.players.length) return callback({ ok: false, error: 'Room already exists. Join using its code.' });
+      if (!player && room.players.filter(p => p.connected).length >= 8) return callback({ ok: false, error: 'Room is full (8 players maximum).' });
+
+      if (player && player.id && player.id !== socket.id) {
+        const oldSocket = io.sockets.sockets.get(player.id);
+        if (oldSocket) {
+          oldSocket.data.roomCode = null;
+          oldSocket.leave(code);
+          oldSocket.emit('room:replaced');
+        }
+      }
+      if (!player) {
+        player = { token, nick: cleanName(input.nick), host: room.players.length === 0, joinedAt: Date.now(), id: null, connected: false };
+        room.players.push(player);
+      }
+      player.id = socket.id;
+      player.connected = true;
+      player.nick = cleanName(input.nick || player.nick);
+      socket.join(code);
+      socket.data.roomCode = code;
+      await saveRoom(room);
+      callback({ ok: true, room: roomView(room) });
+      publish(room);
+    } catch (error) {
+      console.error('room:join failed:', error);
+      callback({ ok: false, error: 'Room service is temporarily unavailable. Please try again.' });
     }
-    if (room.started) return callback({ ok: false, error: 'This game has already started.' });
-    if (room.players.length >= 8) return callback({ ok: false, error: 'Room is full (8 players maximum).' });
-    if (input.host && room.players.length) return callback({ ok: false, error: 'Room already exists. Join using its code.' });
-    room.players.push({ id: socket.id, nick: cleanName(input.nick), host: room.players.length === 0, joinedAt: Date.now() });
-    socket.join(code);
-    socket.data.roomCode = code;
-    callback({ ok: true, room: roomView(room) });
-    publish(room);
   });
 
-  socket.on('game:start', (data = {}, callback = () => {}) => {
-    const room = rooms.get(socket.data.roomCode);
-    const player = room?.players.find(p => p.id === socket.id);
-    if (!room || !player) return callback({ ok: false, error: 'Join a room first.' });
-    if (!player.host) return callback({ ok: false, error: 'Only the host can start.' });
-    if (room.players.length < 3) return callback({ ok: false, error: 'At least 3 players are required.' });
-    if (room.players.length > 8) return callback({ ok: false, error: 'Maximum 8 players.' });
-    if (!Array.isArray(data.players) || data.players.length !== room.players.length || data.players.some((p, i) => p.id !== room.players[i].id))
-      return callback({ ok: false, error: 'Player list changed. Please start again.' });
-    room.started = true;
-    io.to(room.code).emit('game:go', { data: { seed: Number(data.seed) | 0, players: room.players.map(p => ({ id: p.id, nick: p.nick })) }, peer: socket.id });
-    callback({ ok: true });
+  socket.on('game:start', async (data = {}, callback = () => {}) => {
+    try {
+      const room = rooms.get(socket.data.roomCode);
+      const player = room?.players.find(p => p.id === socket.id && p.connected);
+      const connected = room?.players.filter(p => p.connected) || [];
+      if (!room || !player) return callback({ ok: false, error: 'Join a room first.' });
+      if (!player.host) return callback({ ok: false, error: 'Only the host can start.' });
+      if (connected.length < 3) return callback({ ok: false, error: 'At least 3 players are required.' });
+      if (connected.length > 8) return callback({ ok: false, error: 'Maximum 8 players.' });
+      if (!Array.isArray(data.players) || data.players.length !== connected.length || data.players.some((p, i) => p.id !== connected[i].id))
+        return callback({ ok: false, error: 'Player list changed. Please start again.' });
+      room.started = true;
+      room.gameData = { seed: Number(data.seed) | 0, players: connected.map(p => ({ token: p.token, nick: p.nick })) };
+      await saveRoom(room);
+      io.to(room.code).emit('game:go', { data: { seed: room.gameData.seed, players: connected.map(p => ({ id: p.id, nick: p.nick })) }, peer: socket.id });
+      callback({ ok: true });
+    } catch (error) {
+      console.error('game:start failed:', error);
+      callback({ ok: false, error: 'Could not start the game. Please try again.' });
+    }
   });
 
   socket.on('game:relay', (message = {}) => {
     const room = rooms.get(socket.data.roomCode);
-    if (!room || !room.started || !room.players.some(p => p.id === socket.id) || message.event !== 'mv') return;
+    if (!room || !room.started || !room.players.some(p => p.id === socket.id && p.connected) || message.event !== 'mv') return;
     const data = message.data || {};
     if (!Number.isInteger(data.g) || !Number.isInteger(data.n) || typeof data.c !== 'string') return;
     socket.to(room.code).emit('game:mv', { data: { g: data.g, n: data.n, c: data.c }, peer: socket.id });
   });
 
-  socket.on('room:leave', () => leave(socket));
-  socket.on('disconnect', () => leave(socket));
+  socket.on('room:leave', () => { leave(socket, false).catch(error => console.error('room:leave failed:', error)); });
+  socket.on('disconnect', () => { leave(socket, true).catch(error => console.error('disconnect cleanup failed:', error)); });
 });
 
-server.listen(PORT, () => console.log(`Thula Party server listening on ${PORT}`));
+initialiseStorage().then(() => {
+  server.listen(PORT, () => console.log(`Thula Party server listening on ${PORT}`));
+}).catch(error => {
+  console.error('Could not initialise room storage:', error);
+  process.exit(1);
+});
