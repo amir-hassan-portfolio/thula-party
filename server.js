@@ -8,6 +8,24 @@ const server = http.createServer(app);
 const io = new Server(server, { cors: { origin: true, methods: ['GET', 'POST'] } });
 const PORT = process.env.PORT || 3000;
 const rooms = new Map();
+
+const voiceRooms = new Map();
+function voiceSet(code) {
+  if (!voiceRooms.has(code)) voiceRooms.set(code, new Set());
+  return voiceRooms.get(code);
+}
+function leaveVoice(socket) {
+  const code = socket.data.voiceRoomCode;
+  if (!code) return;
+  socket.data.voiceRoomCode = null;
+  const peers = voiceRooms.get(code);
+  if (peers) {
+    peers.delete(socket.id);
+    socket.to(code).emit('voice:peer-left', { peer: socket.id });
+    if (!peers.size) voiceRooms.delete(code);
+  }
+}
+
 const pool = process.env.DATABASE_URL
   ? new Pool({ connectionString: process.env.DATABASE_URL, ssl: process.env.DATABASE_SSL === 'false' ? false : { rejectUnauthorized: false } })
   : null;
@@ -137,6 +155,31 @@ io.on('connection', socket => {
     }
   });
 
+
+  socket.on('voice:join', (callback = () => {}) => {
+    const code = socket.data.roomCode;
+    const room = code && rooms.get(code);
+    if (!room || !room.players.some(p => p.id === socket.id && p.connected)) {
+      return callback({ ok: false, error: 'Join a game room before joining voice chat.' });
+    }
+    leaveVoice(socket);
+    const peers = voiceSet(code);
+    const existing = [...peers].filter(id => id !== socket.id);
+    peers.add(socket.id);
+    socket.data.voiceRoomCode = code;
+    callback({ ok: true, peers: existing });
+    existing.forEach(peer => io.to(peer).emit('voice:peer-joined', { peer: socket.id }));
+  });
+
+  socket.on('voice:leave', () => leaveVoice(socket));
+
+  socket.on('voice:signal', ({ to, signal } = {}) => {
+    const code = socket.data.voiceRoomCode;
+    const peers = code && voiceRooms.get(code);
+    if (!code || !peers || !peers.has(socket.id) || !peers.has(to) || !signal) return;
+    io.to(to).emit('voice:signal', { from: socket.id, signal });
+  });
+
   socket.on('game:start', async (data = {}, callback = () => {}) => {
     try {
       const room = rooms.get(socket.data.roomCode);
@@ -167,8 +210,8 @@ io.on('connection', socket => {
     socket.to(room.code).emit('game:mv', { data: { g: data.g, n: data.n, c: data.c }, peer: socket.id });
   });
 
-  socket.on('room:leave', () => { leave(socket, false).catch(error => console.error('room:leave failed:', error)); });
-  socket.on('disconnect', () => { leave(socket, true).catch(error => console.error('disconnect cleanup failed:', error)); });
+  socket.on('room:leave', () => { leaveVoice(socket); leave(socket, false).catch(error => console.error('room:leave failed:', error)); });
+  socket.on('disconnect', () => { leaveVoice(socket); leave(socket, true).catch(error => console.error('disconnect cleanup failed:', error)); });
 });
 
 initialiseStorage().then(() => {
