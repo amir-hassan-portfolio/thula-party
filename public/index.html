@@ -151,6 +151,13 @@ details{font-size:12px;text-align:left}
 .rot{display:none;position:fixed;inset:0;z-index:50;background:#8ddcff;background:var(--bg);color:var(--fg);align-items:center;justify-content:center;flex-direction:column;gap:10px;font-size:20px;font-weight:700;text-align:center;padding:20px}
 .rot b{font-size:64px;display:inline-block;animation:wob 1.6s infinite}
 
+
+.voice-panel{position:absolute;left:8px;bottom:58px;z-index:12;background:rgba(16,38,74,.96);border:3px solid #fff;border-radius:16px;padding:9px;max-width:min(94%,340px);display:flex;flex-direction:column;gap:7px;color:#fff;box-shadow:0 6px 18px #0005}
+.voice-panel .voice-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.voice-panel button{font-size:13px;padding:5px 10px}
+.voice-status{font-size:12px;text-align:center;font-weight:700}
+.voice-btn{padding:4px 10px!important;font-size:20px!important}
+
 </style>
 <script src="/socket.io/socket.io.js"></script>
 </head>
@@ -166,7 +173,7 @@ details{font-size:12px;text-align:left}
   <div class="msg" id="msg"></div>
   <div class="hand" id="hand"></div>
   <div class="clog" id="clog"></div>
-  <div class="dock"><button id="eb" title="Emotes">😀</button><button id="cb" title="Chat">💬</button></div>
+  <div class="dock"><button id="eb" title="Emotes">😀</button><button id="cb" title="Chat">💬</button><button id="vb" class="voice-btn" title="Voice chat" hidden>🎙️</button></div><div class="voice-panel" id="vp" hidden><div class="voice-status" id="vs">Voice chat is off</div><div class="voice-actions"><button id="vjoin">Join voice</button><button id="vmute" hidden>Mute mic</button><button id="vspk" hidden>Speaker on</button><button id="vleave" hidden>Leave voice</button></div></div>
   <div class="pnl" id="ep" hidden></div>
   <div class="pnl" id="cp" hidden><div class="chips" id="chips"></div><div class="row"><input id="ci" maxlength="80" placeholder="Type a message…" autocomplete="off"><button id="csend">Send</button></div></div>
   <div class="lobby" id="lobby"><div class="lb">
@@ -194,6 +201,7 @@ details{font-size:12px;text-align:left}
 </div>
 <script>
 const SU=['♠','♥','♦','♣'],FC={11:'🛡️',12:'👑',13:'🤴'},AVS=['🧑','🤖','👾','🦊','🐼','🐯','🐸','🦄'];
+let voiceStream=null,voiceJoined=false,voiceMuted=false,voiceSpeaker=true,voicePeers=new Map();
 let active=false,rot=false,N=4,me=0,NM=[],kind=[],PL=[],hands=[],table=[],lead=null,cur=-1,firstTrick=true,out=[],shown=[],dealing=false,sel=null,pick=null,gid=0,tmr=null,enterRect=null,turnNo=0,inbox={},seed=0,mode='solo',ns=null,room=null,socket=null,roomMembers=[],roomEvents={},peerListeners=[];
 const $=id=>document.getElementById(id),R=e=>e.getBoundingClientRect(),rk=r=>r>10?'JQKA'[r-11]:r,key=c=>c.s+'-'+c.r,rg=n=>[...Array(n).keys()];
 const sortH=h=>h.sort((a,b)=>a.s-b.s||a.r-b.r);
@@ -361,8 +369,93 @@ function connectSocket(){
   socket.on('room:left',data=>{const old=roomMembers;roomMembers=data.players||[];notifyPeers(old);renderLobby()});
   socket.on('game:go',m=>{if(m&&m.data)startOnline(m.data)});
   socket.on('game:mv',m=>{if(m&&m.data&&Number.isInteger(m.data.n))inbox[m.data.n]={from:m.peer,c:m.data.c}});
-  socket.on('room:replaced',()=>{stat('This room was reopened on another connection.');room=null;roomMembers=[];localStorage.removeItem('thula-room-code')});
+
+  socket.on('voice:peer-joined',m=>{if(m?.peer)voicePeerAvailable(m.peer)});
+  socket.on('voice:peer-left',m=>{if(m?.peer)closeVoicePeer(m.peer)});
+  socket.on('voice:signal',handleVoiceSignal);
+  socket.on('room:replaced',()=>{leaveVoice(false);stat('This room was reopened on another connection.');room=null;roomMembers=[];localStorage.removeItem('thula-room-code');updateVoiceUI()});
 }
+
+function voiceStatus(message){$('vs').textContent=message}
+function updateVoiceUI(){
+  const available=!!room&&mode==='online';
+  $('vb').hidden=!available;
+  if(!available)$('vp').hidden=true;
+  $('vjoin').hidden=voiceJoined;
+  $('vmute').hidden=!voiceJoined;$('vspk').hidden=!voiceJoined;$('vleave').hidden=!voiceJoined;
+  $('vmute').textContent=voiceMuted?'Unmute mic':'Mute mic';
+  $('vspk').textContent=voiceSpeaker?'Speaker on':'Speaker off';
+  $('vb').textContent=voiceJoined?'🎙️':'🎤';
+}
+function closeVoicePeer(id){
+  const item=voicePeers.get(id);if(!item)return;
+  try{item.pc.close()}catch(e){}
+  if(item.audio){item.audio.srcObject=null;item.audio.remove()}
+  voicePeers.delete(id);
+}
+function voicePeer(id){
+  if(voicePeers.has(id))return voicePeers.get(id);
+  const pc=new RTCPeerConnection({iceServers:[
+    {urls:'stun:stun.l.google.com:19302'},
+    {urls:'stun:stun1.l.google.com:19302'}
+  ]});
+  const audio=document.createElement('audio');audio.autoplay=true;audio.playsInline=true;audio.muted=!voiceSpeaker;audio.dataset.voicePeer=id;document.body.appendChild(audio);
+  const item={pc,audio,pendingIce:[]};voicePeers.set(id,item);
+  voiceStream?.getTracks().forEach(track=>pc.addTrack(track,voiceStream));
+  pc.onicecandidate=e=>{if(e.candidate&&socket?.connected)socket.emit('voice:signal',{to:id,signal:{type:'ice',candidate:e.candidate}})};
+  pc.ontrack=e=>{audio.srcObject=e.streams[0];audio.muted=!voiceSpeaker;audio.play().catch(()=>voiceStatus('Tap Speaker on if audio is blocked'))};
+  pc.onconnectionstatechange=()=>{if(['failed','closed'].includes(pc.connectionState))closeVoicePeer(id)};
+  return item;
+}
+async function voiceOffer(id){
+  const item=voicePeer(id);
+  try{const offer=await item.pc.createOffer();await item.pc.setLocalDescription(offer);socket.emit('voice:signal',{to:id,signal:{type:'sdp',description:item.pc.localDescription}})}catch(e){voiceStatus('Could not connect voice to a player')}
+}
+async function voicePeerAvailable(id){
+  if(!voiceJoined||!id||id===socket.id)return;
+  voicePeer(id);
+  if(socket.id<id)await voiceOffer(id);
+}
+async function joinVoice(){
+  if(!room||!socket?.connected)return voiceStatus('Join the online room first');
+  if(!navigator.mediaDevices?.getUserMedia)return voiceStatus('Microphone access needs HTTPS and a supported browser');
+  $('vjoin').disabled=true;voiceStatus('Requesting microphone permission…');
+  try{
+    voiceStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
+    voiceJoined=true;voiceMuted=false;voiceStream.getAudioTracks().forEach(t=>t.enabled=true);
+    socket.emit('voice:join',async result=>{
+      if(!result?.ok){voiceStatus(result?.error||'Could not join voice');leaveVoice(false);return}
+      updateVoiceUI();voiceStatus('Connected to room voice · '+(result.peers?.length||0)+' player(s)');
+      for(const id of result.peers||[])await voicePeerAvailable(id);
+    });
+  }catch(e){voiceStatus(e.name==='NotAllowedError'?'Microphone permission denied': 'Could not access microphone')}
+  finally{$('vjoin').disabled=false;updateVoiceUI()}
+}
+function leaveVoice(notify=true){
+  if(notify&&socket?.connected&&voiceJoined)socket.emit('voice:leave');
+  for(const id of [...voicePeers.keys()])closeVoicePeer(id);
+  if(voiceStream)voiceStream.getTracks().forEach(t=>t.stop());
+  voiceStream=null;voiceJoined=false;voiceMuted=false;voiceSpeaker=true;
+  voiceStatus('Voice chat is off');updateVoiceUI();
+}
+async function handleVoiceSignal(message){
+  if(!voiceJoined||!message?.from||!message.signal)return;
+  const item=voicePeer(message.from),pc=item.pc,s=message.signal;
+  try{
+    if(s.type==='ice'){
+      if(pc.remoteDescription)await pc.addIceCandidate(s.candidate);
+      else item.pendingIce.push(s.candidate);
+    }else if(s.type==='sdp'){
+      await pc.setRemoteDescription(s.description);
+      for(const c of item.pendingIce.splice(0))await pc.addIceCandidate(c);
+      if(s.description.type==='offer'){
+        const answer=await pc.createAnswer();await pc.setLocalDescription(answer);
+        socket.emit('voice:signal',{to:message.from,signal:{type:'sdp',description:pc.localDescription}});
+      }
+    }
+  }catch(e){voiceStatus('Voice connection interrupted; try leaving and rejoining voice')}
+}
+
 function startSolo(){mode='solo';seed=Math.random()*2**31|0;N=4;me=0;NM=['You','Bot 1','Bot 2','Bot 3'];kind=['me','bot','bot','bot'];PL=[];$('lobby').hidden=true;run()}
 function startOnline(d){const myPeer=socket&&socket.id;
   const pl=d.players.slice(0,8).map(x=>({id:String(x.id),nick:String(x.nick).slice(0,12)}));
@@ -392,9 +485,9 @@ async function enter(code,host){
     },
     leave(){socket.emit('room:leave')}
   };
-  $('rc').textContent=code.toUpperCase();showMenu();
+  $('rc').textContent=code.toUpperCase();showMenu();updateVoiceUI();
 }
-function leaveRoom(){if(room)room.leave();room=null;roomMembers=[];roomEvents={};peerListeners=[];localStorage.removeItem('thula-room-code');showMenu()}
+function leaveRoom(){leaveVoice();if(room)room.leave();room=null;roomMembers=[];roomEvents={};peerListeners=[];localStorage.removeItem('thula-room-code');showMenu()}
 function hostStart(){const ps=lobbyPeers();if(!room||ps.length<3||ps.length>8)return;
   const s=Math.random()*2**31|0,players=ps.map(p=>({id:p.peer,nick:p.presence.nick}));room.emit('go',{seed:s,players})}
 $('new').onclick=()=>showMenu();
@@ -408,6 +501,11 @@ $('back').onclick=()=>{LB().classList.remove('bye');showMenu()};$('solo').onclic
 $('mk').onclick=()=>enter(Array.from({length:7},()=>'abcdefghjkmnpqrstuvwxyz23456789'[Math.random()*31|0]).join(''),true);
 $('jn').onclick=()=>{const c=$('code').value.toLowerCase().replace(/[^a-z0-9]/g,'');c.length===7?enter(c,false):stat('Enter the 7-character room code')};
 $('st').onclick=hostStart;$('lv').onclick=leaveRoom;
+$('vb').onclick=()=>{$('vp').hidden=!$('vp').hidden;updateVoiceUI()};
+$('vjoin').onclick=joinVoice;
+$('vmute').onclick=()=>{voiceMuted=!voiceMuted;voiceStream?.getAudioTracks().forEach(t=>t.enabled=!voiceMuted);updateVoiceUI();voiceStatus(voiceMuted?'Your microphone is muted':'Your microphone is on')};
+$('vspk').onclick=()=>{voiceSpeaker=!voiceSpeaker;for(const item of voicePeers.values())item.audio.muted=!voiceSpeaker;updateVoiceUI();voiceStatus(voiceSpeaker?'Room audio is on':'Room audio is muted')};
+$('vleave').onclick=()=>leaveVoice();
 $('again').onclick=()=>mode==='online'?hostStart():startSolo();
 $('cp').onclick=()=>{try{navigator.clipboard.writeText($('rc').textContent);stat('Code copied')}catch(e){}};
 $('deck').innerHTML='<div class="card back" style="left:0;top:0"></div><div class="card back" style="left:2px;top:2px"></div><div class="card back" style="left:4px;top:4px"></div>';
