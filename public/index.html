@@ -575,7 +575,7 @@ function renderSideMessage(item){const l=$('sc-log');if(!l)return;const e=docume
 function selectChatTab(tab){const text=tab==='text';$('sc-text').hidden=!text;$('sc-voice').hidden=text;$('sc-text-tab').classList.toggle('active',text);$('sc-voice-tab').classList.toggle('active',!text);if(!text)$('vp').hidden=false}
 function addChat(nick,text){const l=$('clog'),e=document.createElement('div'),b=document.createElement('b');e.className='cm';b.textContent=nick+': ';e.appendChild(b);e.appendChild(document.createTextNode(text));l.appendChild(e);while(l.children.length>5)l.firstChild.remove();setTimeout(()=>e.remove(),8000)}
 function sendEmote(e){$('ep').hidden=true;if(active)react(me,e);if(mode==='online')netSend({t:'emote',e});else if(active)setTimeout(()=>react(1+Math.random()*(N-1)|0,fun(EMO)),700+Math.random()*900)}
-function sendChat(t){t=String(t||'').trim().slice(0,240);if(!t)return;if(mode==='online'&&room&&socket?.connected){socket.emit('room:chat',{text:t});$('ci').value='';return}addChat('You',t);$('ci').value='';if(mode!=='online'&&Math.random()<.6)setTimeout(()=>addChat('Bot '+(1+Math.random()*3|0),fun(BOTQ)),900)}
+function sendChat(t){t=String(t||'').trim().slice(0,240);if(!t)return;if(room&&socket?.connected){socket.emit('room:chat',{text:t});$('ci').value='';return}addChat('You',t);$('ci').value='';if(mode!=='online'&&Math.random()<.6)setTimeout(()=>addChat('Bot '+(1+Math.random()*3|0),fun(BOTQ)),900)}
 EMO.forEach(e=>{const b=document.createElement('button');b.textContent=e;b.onclick=()=>sendEmote(e);$('ep').appendChild(b)});
 CHIPS.forEach(t=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>sendChat(t);$('chips').appendChild(b)});
 $('eb').onclick=()=>{$('ep').hidden=!$('ep').hidden};
