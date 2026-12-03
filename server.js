@@ -39,8 +39,8 @@ function leave(socket) {
 io.on('connection', socket => {
   socket.on('room:join', (input = {}, callback = () => {}) => {
     if (socket.data.roomCode) return callback({ ok: false, error: 'Leave your current room first.' });
-    const code = String(input.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
-    if (code.length < 4) return callback({ ok: false, error: 'Enter a valid room code.' });
+    const code = String(input.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 7);
+    if (code.length !== 7) return callback({ ok: false, error: 'Enter the 7-character room code.' });
     let room = rooms.get(code);
     if (!room) {
       if (!input.host) return callback({ ok: false, error: 'Room not found.' });
