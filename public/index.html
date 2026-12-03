@@ -351,15 +351,17 @@ function notifyPeers(previous=[]){
   const now=new Set(roomMembers.map(p=>p.id)),left=previous.filter(p=>!now.has(p.id)).map(p=>({peer:p.id}));
   if(left.length)peerListeners.forEach(fn=>{try{fn({left})}catch(e){}});
 }
+function playerToken(){let t=localStorage.getItem('thula-player-token');if(!t){t=(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2));localStorage.setItem('thula-player-token',t)}return t}
 function connectSocket(){
   if(typeof io!=='function'){stat('Online server connection is unavailable');return}
   socket=io();
-  socket.on('connect',()=>{ns=socket;if(!room&&!$('lobby').hidden)showMenu()});
+  socket.on('connect',()=>{ns=socket;const saved=localStorage.getItem('thula-room-code');if(saved)enter(saved,false);else if(!room&&!$('lobby').hidden)showMenu()});
   socket.on('disconnect',()=>{ns=null;stat('Connection lost. Reconnecting…')});
   socket.on('room:state',data=>{const old=roomMembers;roomMembers=data.players||[];notifyPeers(old);renderLobby()});
   socket.on('room:left',data=>{const old=roomMembers;roomMembers=data.players||[];notifyPeers(old);renderLobby()});
-  socket.on('game:go',m=>{const fn=roomEvents.go;if(fn)fn({data:m&&m.data,peer:m&&m.peer})});
-  socket.on('game:mv',m=>{const fn=roomEvents.mv;if(fn)fn({data:m&&m.data,peer:m&&m.peer})});
+  socket.on('game:go',m=>{if(m&&m.data)startOnline(m.data)});
+  socket.on('game:mv',m=>{if(m&&m.data&&Number.isInteger(m.data.n))inbox[m.data.n]={from:m.peer,c:m.data.c}});
+  socket.on('room:replaced',()=>{stat('This room was reopened on another connection.');room=null;roomMembers=[];localStorage.removeItem('thula-room-code')});
 }
 function startSolo(){mode='solo';seed=Math.random()*2**31|0;N=4;me=0;NM=['You','Bot 1','Bot 2','Bot 3'];kind=['me','bot','bot','bot'];PL=[];$('lobby').hidden=true;run()}
 function startOnline(d){const myPeer=socket&&socket.id;
@@ -376,9 +378,9 @@ function showMenu(){$('tag').textContent=fun(TAGS);$('lobby').hidden=false;$('me
 async function enter(code,host){
   if(!socket||!socket.connected)return stat('Connecting to the online server. Try again in a moment.');
   stat('Joining…');if(room){room.leave();room=null}
-  const result=await new Promise(resolve=>socket.emit('room:join',{code:code.toUpperCase(),nick:nickVal(),host},resolve));
+  const result=await new Promise(resolve=>socket.emit('room:join',{code:code.toUpperCase(),nick:nickVal(),host,token:playerToken()},resolve));
   if(!result||!result.ok)return stat(result&&result.error||'Could not join the room');
-  roomMembers=result.room.players||[];roomEvents={};peerListeners=[];
+  roomMembers=result.room.players||[];roomEvents={};peerListeners=[];localStorage.setItem('thula-room-code',code.toUpperCase());
   room={
     peers,
     presence(){},
@@ -392,7 +394,7 @@ async function enter(code,host){
   };
   $('rc').textContent=code.toUpperCase();showMenu();
 }
-function leaveRoom(){if(room)room.leave();room=null;roomMembers=[];roomEvents={};peerListeners=[];showMenu()}
+function leaveRoom(){if(room)room.leave();room=null;roomMembers=[];roomEvents={};peerListeners=[];localStorage.removeItem('thula-room-code');showMenu()}
 function hostStart(){const ps=lobbyPeers();if(!room||ps.length<3||ps.length>8)return;
   const s=Math.random()*2**31|0,players=ps.map(p=>({id:p.peer,nick:p.presence.nick}));room.emit('go',{seed:s,players})}
 $('new').onclick=()=>showMenu();
