@@ -364,7 +364,7 @@ function connectSocket(){
   if(typeof io!=='function'){stat('Online server connection is unavailable');return}
   socket=io();
   socket.on('connect',()=>{ns=socket;const saved=localStorage.getItem('thula-room-code');if(saved)enter(saved,false);else if(!room&&!$('lobby').hidden)showMenu()});
-  socket.on('disconnect',()=>{ns=null;stat('Connection lost. Reconnecting…')});
+  socket.on('disconnect',()=>{leaveVoice(false);ns=null;stat('Connection lost. Reconnecting…')});
   socket.on('room:state',data=>{const old=roomMembers;roomMembers=data.players||[];notifyPeers(old);renderLobby()});
   socket.on('room:left',data=>{const old=roomMembers;roomMembers=data.players||[];notifyPeers(old);renderLobby()});
   socket.on('game:go',m=>{if(m&&m.data)startOnline(m.data)});
@@ -456,7 +456,7 @@ async function handleVoiceSignal(message){
   }catch(e){voiceStatus('Voice connection interrupted; try leaving and rejoining voice')}
 }
 
-function startSolo(){mode='solo';seed=Math.random()*2**31|0;N=4;me=0;NM=['You','Bot 1','Bot 2','Bot 3'];kind=['me','bot','bot','bot'];PL=[];$('lobby').hidden=true;run()}
+function startSolo(){leaveVoice(false);mode='solo';seed=Math.random()*2**31|0;N=4;me=0;NM=['You','Bot 1','Bot 2','Bot 3'];kind=['me','bot','bot','bot'];PL=[];$('lobby').hidden=true;run()}
 function startOnline(d){const myPeer=socket&&socket.id;
   const pl=d.players.slice(0,8).map(x=>({id:String(x.id),nick:String(x.nick).slice(0,12)}));
   const i=pl.findIndex(x=>x.id===myPeer);if(pl.length<3||i<0){stat('A game is already running. Wait for the next round.');return}
@@ -487,7 +487,7 @@ async function enter(code,host){
   };
   $('rc').textContent=code.toUpperCase();showMenu();updateVoiceUI();
 }
-function leaveRoom(){leaveVoice();if(room)room.leave();room=null;roomMembers=[];roomEvents={};peerListeners=[];localStorage.removeItem('thula-room-code');showMenu()}
+function leaveRoom(){leaveVoice();if(room)room.leave();room=null;roomMembers=[];roomEvents={};peerListeners=[];localStorage.removeItem('thula-room-code');showMenu();updateVoiceUI()}
 function hostStart(){const ps=lobbyPeers();if(!room||ps.length<3||ps.length>8)return;
   const s=Math.random()*2**31|0,players=ps.map(p=>({id:p.peer,nick:p.presence.nick}));room.emit('go',{seed:s,players})}
 $('new').onclick=()=>showMenu();
