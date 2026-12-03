@@ -311,7 +311,7 @@ async function run(){
   try{screen.orientation.lock('landscape').catch(()=>{})}catch(e){}
   const my=++gid,sl=ms=>new Promise((r,j)=>setTimeout(()=>my===gid?r():j('x'),ms));
   clearTimeout(tmr);pick=null;hands=rg(N).map(()=>[]);table=[];out=[];lead=null;cur=-1;sel=null;firstTrick=true;shown=rg(N).map(()=>0);enterRect=null;turnNo=0;inbox={};
-  active=true;buildBoard();$('over').classList.remove('show');$('again').hidden=false;$('over').querySelectorAll('.cf').forEach(e=>e.remove());$('msg').textContent=fun(DEAL);
+  active=true;fit();buildBoard();$('over').classList.remove('show');$('again').hidden=false;$('over').querySelectorAll('.cf').forEach(e=>e.remove());$('msg').textContent=fun(DEAL);
   async function playCard(p,card){
     const he=p===me?$('hand').querySelector('[data-id="'+key(card)+'"]'):null,from=he?R(he):avR(p);
     hands[p].splice(hands[p].indexOf(card),1);table.push({p,card});sel=null;turnNo++;snd('play');render();
@@ -517,7 +517,7 @@ function leaveRoom(){leaveVoice();if(room)room.leave();room=null;roomMembers=[];
 function hostStart(){const ps=lobbyPeers();if(!room||ps.length<3||ps.length>8)return;
   const s=Math.random()*2**31|0,players=ps.map(p=>({id:p.peer,nick:p.presence.nick}));room.emit('go',{seed:s,players})}
 $('new').onclick=()=>showMenu();
-function leaveGame(){gid++;clearTimeout(tmr);pick=null;active=false;cur=-1;table=[];hands=[[],[],[],[]];$('over').classList.remove('show');$('hand').innerHTML='';$('msg').textContent='';$('board').querySelectorAll('.seat,.slot,.cf').forEach(e=>e.remove());document.querySelectorAll('body>.fly').forEach(e=>e.remove());if(mode==='online')leaveRoom();mode='solo';showMenu()}
+function leaveGame(){gid++;clearTimeout(tmr);pick=null;active=false;fit();cur=-1;table=[];hands=[[],[],[],[]];$('over').classList.remove('show');$('hand').innerHTML='';$('msg').textContent='';$('board').querySelectorAll('.seat,.slot,.cf').forEach(e=>e.remove());document.querySelectorAll('body>.fly').forEach(e=>e.remove());if(mode==='online')leaveRoom();mode='solo';showMenu()}
 const _sm=showMenu;showMenu=function(){_sm();$('gm').hidden=!active;$('nick').hidden=active;$('menu').hidden=$('menu').hidden||active;$('roomp').hidden=$('roomp').hidden||active};
 const LB=()=>document.querySelector('#lobby .lb');
 $('rs').onclick=()=>{$('lobby').hidden=true};
@@ -538,7 +538,7 @@ $('again').onclick=()=>mode==='online'?hostStart():startSolo();
 $('cp').onclick=()=>{try{navigator.clipboard.writeText($('rc').textContent);stat('Code copied')}catch(e){}};
 $('deck').innerHTML='<div class="card back" style="left:0;top:0"></div><div class="card back" style="left:2px;top:2px"></div><div class="card back" style="left:4px;top:4px"></div>';
 const loc=(dx,dy)=>rot?{x:dy,y:-dx}:{x:dx,y:dy},tl=(el,dx,dy)=>{const q=el.closest('.game')?loc(dx,dy):{x:dx,y:dy};return 'translate('+q.x+'px,'+q.y+'px)'};
-function fit(){const W=innerWidth,H=innerHeight,d=document.documentElement;rot=H>W&&W<900&&matchMedia('(pointer:coarse)').matches;d.classList.toggle('pt',rot);d.style.setProperty('--W',W+'px');d.style.setProperty('--H',H+'px');d.style.setProperty('--vh',(rot?W:H)/100+'px')}
+function fit(){const W=innerWidth,H=innerHeight,d=document.documentElement;rot=H>W&&W<900&&matchMedia('(pointer:coarse)').matches;const landscapeGame=rot&&active;d.classList.toggle('pt',landscapeGame);d.style.setProperty('--W',W+'px');d.style.setProperty('--H',H+'px');d.style.setProperty('--vh',(landscapeGame?W:H)/100+'px')}
 fit();addEventListener('resize',fit);
 /* ---------- sound (synthesized with WebAudio, no files needed) ---------- */
 let AC=null,mute=false;
@@ -601,7 +601,7 @@ function shout(){if(mute)return;const a=ac();if(!a)return;const t=a.currentTime,
   noise(.1,{f:5200,v:.4});o.start(t);lfo.start(t);o.stop(t+D+.05);lfo.stop(t+D+.05)}
 function playThula(){if(mute)return;try{const a=new Audio('thula.mp3');a.volume=1;a.play().catch(shout)}catch(e){shout()}}
 async function goLandscape(){try{if(!matchMedia('(pointer:coarse)').matches)return;const d=document.documentElement;if(!document.fullscreenElement&&d.requestFullscreen)await d.requestFullscreen();await screen.orientation.lock('landscape')}catch(e){}}
-addEventListener('click',()=>{ac();if(rot)goLandscape()});
+addEventListener('click',()=>{ac();if(rot&&active)goLandscape()});
 addEventListener('pointerdown',()=>ac(),{once:true});
 stat('Connecting online play…');connectSocket();
 </script>
