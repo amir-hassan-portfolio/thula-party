@@ -3,9 +3,9 @@
 The approved single-file Bhabhi game is served from `public/index.html`. Its original HTML/CSS layout, card artwork, dealing and movement animations, turn flow, and client-side game rules are retained. Online play uses Socket.IO for room membership, game start, and card-move relays.
 
 ## Online rooms
-- Create a private room and share its 7-character code.
+- Create a private room and share its unique 4-digit numeric code.
 - Join from another phone or computer.
-- Room capacity: 3–8 connected players.
+- Room capacity: 3–8 players; disconnected lobby members keep their seat briefly for reconnection.
 - The host starts the match once at least 3 players have joined.
 - Player tokens let the same browser reconnect to its room after a brief network interruption or server restart.
 - Disconnected lobby members remain reserved until they reconnect or the room expires.
@@ -35,4 +35,6 @@ npm start
 Open http://localhost:3000. The health endpoint is `/health`.
 
 ## Deploy
-This project needs a Node.js host that supports persistent WebSocket connections; GitHub Pages alone cannot run the multiplayer server. A Render Blueprint configuration is included in `render.yaml`. In Render, create a new Blueprint from this GitHub repository and deploy the `thula-party` web service. The service uses `npm install` to build and `npm start` to run. Add `DATABASE_URL` to the service's environment variables and attach a PostgreSQL database to enable persistent rooms.
+This project needs a Node.js host that supports persistent Socket.IO connections; GitHub stores the source code but does not run the multiplayer server. On your Node.js hosting service, configure the project to install dependencies with `npm install` and start with `npm start` (Node.js 20 or newer). Keep the service running and enable WebSocket/Socket.IO connections.
+
+If your hosting service provides PostgreSQL, set `DATABASE_URL` in its private environment settings to enable room restoration after server restarts. Do not put database credentials in GitHub.
