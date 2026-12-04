@@ -2,6 +2,7 @@ const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
 const { Pool } = require('pg');
+const { randomInt } = require('crypto');
 
 const app = express();
 const server = http.createServer(app);
@@ -67,6 +68,10 @@ async function leave(socket, disconnected = false) {
     // does not destroy the private room. The same browser reconnects with its player token.
     player.id = null;
     player.connected = false;
+    if (player.host) {
+      const nextHost = room.players.find(p => p.connected && p.id);
+      if (nextHost) { player.host = false; nextHost.host = true; }
+    }
   } else {
     room.players = room.players.filter(p => p.id !== socket.id);
     if (!room.players.some(p => p.host)) {
@@ -113,9 +118,17 @@ io.on('connection', socket => {
   socket.on('room:join', async (input = {}, callback = () => {}) => {
     try {
       if (socket.data.roomCode) return callback({ ok: false, error: 'Leave your current room first.' });
-      const code = String(input.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 7);
+      let code = String(input.code || '').replace(/\D/g, '');
+      if (!code && input.host) {
+        for (let attempt = 0; attempt < 100; attempt++) {
+          const candidate = String(randomInt(0, 10000)).padStart(4, '0');
+          if (!rooms.has(candidate)) { code = candidate; break; }
+        }
+        if (!code) return callback({ ok: false, error: 'Could not allocate a room code. Please try again.' });
+      }
+      if (!/^\d{4}$/.test(code)) return callback({ ok: false, error: 'Enter the 4-digit room code.' });
       const token = String(input.token || '').slice(0, 100);
-      if (code.length !== 7) return callback({ ok: false, error: 'Enter the 7-character room code.' });
+
       if (token.length < 16) return callback({ ok: false, error: 'Could not verify this device. Refresh and try again.' });
 
       let room = rooms.get(code);
@@ -128,7 +141,7 @@ io.on('connection', socket => {
       let player = room.players.find(p => p.token === token);
       if (room.started && !player) return callback({ ok: false, error: 'This game has already started.' });
       if (!player && input.host && room.players.length) return callback({ ok: false, error: 'Room already exists. Join using its code.' });
-      if (!player && room.players.filter(p => p.connected).length >= 8) return callback({ ok: false, error: 'Room is full (8 players maximum).' });
+      if (!player && room.players.length >= 8) return callback({ ok: false, error: 'Room is full (8 players maximum).' });
 
       if (player && player.id && player.id !== socket.id) {
         const oldSocket = io.sockets.sockets.get(player.id);
@@ -145,6 +158,10 @@ io.on('connection', socket => {
       player.id = socket.id;
       player.connected = true;
       player.nick = cleanName(input.nick || player.nick);
+      if (!room.players.some(p => p.host && p.connected)) {
+        room.players.forEach(p => { p.host = false; });
+        player.host = true;
+      }
       socket.join(code);
       socket.data.roomCode = code;
       await saveRoom(room);
