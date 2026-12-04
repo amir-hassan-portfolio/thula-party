@@ -1,0 +1,27 @@
+name: Test and deploy Thula Party
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install
+      - run: npm test
+      - name: Deploy to Enzonic
+        if: github.event_name == 'push'
+        id: enzonic
+        uses: enzonic/deploy-action@v1
+        with:
+          token: ${{ secrets.ENZONIC_TOKEN }}
+          project: ${{ vars.ENZONIC_PROJECT }}
+      - name: Show deployment URL
+        if: github.event_name == 'push'
+        run: echo "Live at ${{ steps.enzonic.outputs.url }}"
