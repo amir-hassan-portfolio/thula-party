@@ -216,7 +216,7 @@ details{font-size:12px;text-align:left}
       <button id="st">Start game</button><button id="lv">Leave room</button>
     </div>
     <details><summary>How to play</summary>
-    <p>13 cards each (52 split between 3–8 players). The A♠ holder starts with it. Follow the led suit if you can. Round 1 only: with no ♠, play any 2–10, no Thula. After that, an off-suit card is a <b>Thula</b>: the player with the highest card of the led suit picks up the whole table and leads. Everyone follows? The cards are discarded and the highest card leads. You have 10 seconds per turn. First to empty their hand gets away; the last one left is the <b>Bhabhi</b>. Tap a card to lift it, tap again to play.<br><b>Last-two rule:</b> when only 2 players are left, one has a single card and the other has more, and the single-card player wins the last trick with the bigger card, they must draw one face-down card from the other player’s hand and play on. The game only ends when that last card is the smaller one.</p>
+    <p>All 52 cards are dealt. Cards are distributed as evenly as possible, and any extra cards are assigned randomly: 3 players get 18/17/17, 4 get 13 each, 5 get 11/11/10/10/10, 6 get 9/9/9/9/8/8, 7 get 8/8/8/7/7/7/7, and 8 get 7/7/7/7/6/6/6/6. The A♠ holder starts with it. Follow the led suit if you can. Round 1 only: with no ♠, play any 2–10, no Thula. After that, an off-suit card is a <b>Thula</b>: the player with the highest card of the led suit picks up the whole table and leads. Everyone follows? The cards are discarded and the highest card leads. You have 10 seconds per turn. First to empty their hand gets away; the last one left is the <b>Bhabhi</b>. Tap a card to lift it, tap again to play.<br><b>Last-two rule:</b> when only 2 players are left, one has a single card and the other has more, and the single-card player wins the last trick with the bigger card, they must draw one face-down card from the other player’s hand and play on. The game only ends when that last card is the smaller one.</p>
   </details>
     <div class="stat" id="stat">Connecting online play…</div>
     <button id="qt">Quit</button>
@@ -341,7 +341,7 @@ async function run(){
     rnd=rng(seed);const d=[];for(let s=0;s<4;s++)for(let r=2;r<=14;r++)d.push({s,r});
     for(let i=d.length-1;i>0;i--){const j=rnd()*(i+1)|0;[d[i],d[j]]=[d[j],d[i]]}
     dealing=true;render();
-    for(let i=0;i<52;i++){const p=i%N;hands[p].push(d[i]);snd('deal');
+    const dealOrder=rg(N);for(let i=dealOrder.length-1;i>0;i--){const j=rnd()*(i+1)|0;[dealOrder[i],dealOrder[j]]=[dealOrder[j],dealOrder[i]]}for(let i=0;i<52;i++){const p=dealOrder[i%N];hands[p].push(d[i]);snd('deal');
       if(p===me){shown[me]++;render()}
       else{const b=document.createElement('div'),dk=R($('deck'));b.className='card back fly';b.style.rotate=rot?'90deg':'';b.style.left=dk.left+'px';b.style.top=dk.top+'px';document.body.appendChild(b);
         away(b,avR(p),{d:320,s:.5,fade:1}).then(()=>{b.remove();shown[p]++;render()})}
