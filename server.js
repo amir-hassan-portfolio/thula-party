@@ -3,10 +3,12 @@ const http = require('http');
 const { Server } = require('socket.io');
 const { Pool } = require('pg');
 const { randomInt } = require('crypto');
+const path = require('path');
+const { cleanName, sanitizeChatMessage, isValidMoveMessage } = require('./server-utils');
 
 const app = express();
 const server = http.createServer(app);
-const io = new Server(server, { cors: { origin: true, methods: ['GET', 'POST'] } });
+const io = new Server(server, { cors: { origin: true, methods: ['GET', 'POST'] }, pingInterval: 25000, pingTimeout: 20000, maxHttpBufferSize: 16 * 1024 });
 const PORT = process.env.PORT || 3000;
 const rooms = new Map();
 
@@ -31,20 +33,18 @@ const pool = process.env.DATABASE_URL
   ? new Pool({ connectionString: process.env.DATABASE_URL, ssl: process.env.DATABASE_SSL === 'false' ? false : { rejectUnauthorized: false } })
   : null;
 
-app.use(express.static('public'));
-app.get('/health', (_req, res) => res.json({ ok: true, app: 'Thula Party', roomStorage: pool ? 'postgres' : 'memory' }));
+app.use(express.static(path.join(__dirname, 'public')));
+app.get('/health', (_req, res) => res.json({ ok: true, app: 'Thula Party', roomStorage: pool ? 'postgres' : 'memory', activeRooms: rooms.size }));
+app.get('/api/status', (_req, res) => res.json({ ok: true, minPlayers: 3, maxPlayers: 8, roomCodeDigits: 4, voiceChat: 'WebRTC signaling' }));
 
-function cleanName(value) {
-  return String(value || 'Player').trim().replace(/[^\p{L}\p{N} _-]/gu, '').slice(0, 12) || 'Player';
-}
 function roomView(room) {
-  return { code: room.code, players: room.players.filter(p => p.connected).map(p => ({ id: p.id, nick: p.nick, host: p.host, joinedAt: p.joinedAt })) };
+  return { code: room.code, players: room.players.filter(p => p.connected && p.id).map(p => ({ id: p.id, nick: p.nick, host: p.host, joinedAt: p.joinedAt })) };
 }
 async function saveRoom(room) {
   if (!pool) return;
   await pool.query(
     'INSERT INTO thula_rooms (code, players, started, game_data, updated_at) VALUES ($1, $2::jsonb, $3, $4::jsonb, NOW()) ON CONFLICT (code) DO UPDATE SET players = EXCLUDED.players, started = EXCLUDED.started, game_data = EXCLUDED.game_data, updated_at = NOW()',
-    [room.code, JSON.stringify(room.players), room.started, room.gameData ? JSON.stringify(room.gameData) : null]
+    [room.code, JSON.stringify(room.players.map(({ id, connected, ...p }) => ({ ...p, id: null, connected: false }))), room.started, room.gameData ? JSON.stringify(room.gameData) : null]
   );
 }
 async function deleteRoom(code) {
@@ -181,7 +181,7 @@ io.on('connection', socket => {
     const room = code && rooms.get(code);
     const player = room?.players.find(p => p.id === socket.id && p.connected);
     if (!room || !player) return;
-    const message = String(input.text || '').replace(/[\\u0000-\\u001f\\u007f]/g, ' ').trim().slice(0, 240);
+    const message = sanitizeChatMessage(input.text);
     if (!message) return;
     if (!Array.isArray(room.chatMessages)) room.chatMessages = [];
     const item = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), nick: player.nick, text: message, at: Date.now() };
@@ -238,10 +238,10 @@ io.on('connection', socket => {
 
   socket.on('game:relay', (message = {}) => {
     const room = rooms.get(socket.data.roomCode);
-    if (!room || !room.started || !room.players.some(p => p.id === socket.id && p.connected) || message.event !== 'mv') return;
-    const data = message.data || {};
-    if (!Number.isInteger(data.g) || !Number.isInteger(data.n) || typeof data.c !== 'string') return;
-    socket.to(room.code).emit('game:mv', { data: { g: data.g, n: data.n, c: data.c }, peer: socket.id });
+    if (!room || !room.started || !room.gameData || !room.players.some(p => p.id === socket.id && p.connected)) return;
+    if (!isValidMoveMessage(message, room.gameData.seed)) return;
+    const { g, n, c } = message.data;
+    socket.to(room.code).emit('game:mv', { data: { g, n, c }, peer: socket.id });
   });
 
   socket.on('room:leave', () => { leaveVoice(socket); leave(socket, false).catch(error => console.error('room:leave failed:', error)); });
