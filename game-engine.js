@@ -1,0 +1,20 @@
+'use strict';
+(function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.ThulaEngine=api;})(typeof globalThis!=='undefined'?globalThis:this,function(){
+ const SUITS=['♠','♥','♦','♣'];
+ const RANKS=[2,3,4,5,6,7,8,9,10,11,12,13,14];
+ const label=c=>`${c.r===11?'J':c.r===12?'Q':c.r===13?'K':c.r===14?'A':c.r}${SUITS[c.s]}`;
+ const cmp=(a,b)=>a.r-b.r;
+ function shuffle(a,rng=Math.random){for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+ function deal(names,seed){let x=(seed>>>0)||1;const rng=()=>{x^=x<<13;x^=x>>>17;x^=x<<5;return (x>>>0)/4294967296;};const deck=[];for(let s=0;s<4;s++)for(const r of RANKS)deck.push({s,r,id:`${s}-${r}`});shuffle(deck,rng);const hands=names.map(()=>[]);deck.forEach((c,i)=>hands[i%names.length].push(c));hands.forEach(h=>h.sort((a,b)=>a.s-b.s||a.r-b.r));const leader=hands.findIndex(h=>h.some(c=>c.s===0&&c.r===14));return {hands,leader:Math.max(0,leader),turn:Math.max(0,leader),trick:[],leadSuit:null,firstTrick:true,sideDeck:[],finished:[],status:'playing',lastEvent:null};}
+ function activeIndices(g){return g.hands.map((h,i)=>h.length?i:-1).filter(i=>i>=0);}
+ function legalCards(g,p){const h=g.hands[p]||[];if(!h.length||g.status!=='playing'||g.turn!==p)return[];if(!g.trick.length)return h.slice();const hasSuit=h.some(c=>c.s===g.leadSuit);if(hasSuit)return h.filter(c=>c.s===g.leadSuit);if(g.firstTrick)return h.filter(c=>c.r>=2&&c.r<=10);return h.slice();}
+ function nextActive(g,from){const n=g.hands.length;for(let k=1;k<=n;k++){const i=(from+k)%n;if(g.hands[i].length)return i;}return from;}
+ function snapshot(g,viewer){return {status:g.status,turn:g.turn,leadSuit:g.leadSuit,firstTrick:g.firstTrick,trick:g.trick.map(x=>({player:x.player,card:x.card})),counts:g.hands.map(h=>h.length),hands:g.hands.map((h,i)=>i===viewer?h:[]),finished:g.finished.slice(),sideDeckCount:g.sideDeck.length,legal:legalCards(g,viewer).map(c=>c.id),leader:g.leader,lastEvent:g.lastEvent};}
+ function play(g,p,cardId){if(g.status!=='playing'||p!==g.turn)return {ok:false,error:'It is not your turn.'};const card=g.hands[p].find(c=>c.id===cardId);if(!card)return {ok:false,error:'That card is not in your hand.'};const legal=legalCards(g,p);if(!legal.some(c=>c.id===cardId))return {ok:false,error:'You must follow suit. On the opening exception, play a card from 2 to 10.'};const openingException=g.firstTrick&&g.trick.length>0&&!g.hands[p].some(c=>c.s===g.leadSuit);if(!g.trick.length)g.leadSuit=card.s;g.hands[p]=g.hands[p].filter(c=>c.id!==cardId);g.trick.push({player:p,card});g.lastEvent={type:'card',player:p,card};
+  let thulla=false;if(g.trick.length>1&&card.s!==g.leadSuit&&!openingException&&!g.firstTrick)thulla=true;
+  if(thulla){const winner=g.trick.filter(x=>x.card.s===g.leadSuit).sort((a,b)=>b.card.r-a.card.r)[0].player;const picked=g.trick.map(x=>x.card);g.hands[winner].push(...picked);g.hands[winner].sort((a,b)=>a.s-b.s||a.r-b.r);g.hands.forEach((h,i)=>{if(h.length===0&&!g.finished.includes(i))g.finished.push(i);});g.trick=[];g.leadSuit=null;g.firstTrick=false;g.turn=winner;if(activeIndices(g).length<=1)g.status='finished';g.lastEvent={type:'thulla',winner,cards:picked};return {ok:true,event:g.lastEvent};}
+  const stillToPlay=activeIndices(g).filter(i=>!g.trick.some(x=>x.player===i));if(stillToPlay.length){g.turn=nextActive(g,p);return {ok:true,event:g.lastEvent};}
+  const winner=g.trick.filter(x=>x.card.s===g.leadSuit).sort((a,b)=>b.card.r-a.card.r)[0].player;const cards=g.trick.map(x=>x.card);g.sideDeck.push(...cards);g.trick=[];g.leadSuit=null;g.firstTrick=false;g.hands.forEach((h,i)=>{if(h.length===0&&!g.finished.includes(i))g.finished.push(i);});const alive=activeIndices(g);if(alive.length<=1){g.status='finished';g.lastEvent={type:'finished',winner:alive.length?alive[0]:winner,cards};return {ok:true,event:g.lastEvent};}g.turn=g.hands[winner].length?winner:nextActive(g,winner);g.lastEvent={type:'clean',winner,cards};return {ok:true,event:g.lastEvent};
+ }
+ return {SUITS,RANKS,label,deal,legalCards,play,snapshot};
+});
